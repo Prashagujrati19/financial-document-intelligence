@@ -77,7 +77,7 @@ output schema, numeric parsing, units and Indian number formatting.
 
 | Dataset | Content | Labels |
 |---|---|---|
-| NSE Integrated Filing XBRL | 276 quarterly filings, 19 companies, Mar 2025 – Sep 2026, standalone and consolidated | Exact values from the filings |
+| NSE Integrated Filing (Financials) | 276 quarterly filings, 19 companies, Mar 2025 – Sep 2026, standalone and consolidated; each an HTML statement paired with its XBRL | HTML as model input, XBRL facts as exact labels |
 | FiNER-139 | 1.1M sentences, 139 XBRL entity types | Derived from XBRL |
 | TAT-QA | 16.5k questions over tables and text | Expert-annotated |
 | FinQA | 8.3k numerical reasoning questions | Expert-annotated |

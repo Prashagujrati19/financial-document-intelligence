@@ -50,14 +50,15 @@ QLoRA is not used because 4-bit training is not recommended for the Qwen3.5 fami
 
 | Source | Use |
 |---|---|
-| NSE Integrated Filing XBRL (19 companies, Mar 2025 – Sep 2026) | Exact labels for extraction training and peer statistics |
+| NSE quarterly filings (19 companies, Mar 2025 – Sep 2026): HTML statement + XBRL | Paired input/label examples for extraction training; peer statistics |
 | FiNER-139 | Financial entity tagging |
 | TAT-QA, FinQA | Table and numerical reasoning |
 | IndFin-Bench, FinanceBench, Fin-RATE | Evaluation only |
 | Company annual reports (10 PDFs) | Documents analysed |
 
-Raw data is not stored in this repository. `scripts/download_xbrl.sh` fetches the XBRL filings listed
-in `data/raw/xbrl/xbrl_index.txt`; the public datasets are available from their original sources.
+Raw data is not stored in this repository. `scripts/download_nse_filings.py` fetches the NSE filings
+and writes `data/raw/nse/manifest.csv`; links and licences for all other datasets are in
+[data/README.md](data/README.md).
 
 ## Evaluation
 
@@ -87,8 +88,8 @@ ollama pull qwen3.5:2b
 # verify the environment
 .venv/Scripts/python.exe scripts/env_check.py
 
-# download XBRL filings
-bash scripts/download_xbrl.sh
+# download NSE filings (XBRL + HTML statements)
+.venv/Scripts/python.exe scripts/download_nse_filings.py
 ```
 
 On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows`.

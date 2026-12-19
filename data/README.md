@@ -8,7 +8,8 @@ non-commercial or evaluation-only use.
 data/
 ├── raw/
 │   ├── annual_reports/   company annual reports (PDF)
-│   └── xbrl/             NSE Integrated Filing XBRL, one folder per company
+│   └── nse/              NSE quarterly results: XBRL + HTML statement per filing, one folder per company
+│       └── manifest.csv  one row per filing (period, statement type, files, status)
 ├── external/             public datasets
 ├── gold/                 hand-labelled evaluation set
 └── processed/            parsed pages, tables and training files (generated)
@@ -18,13 +19,32 @@ data/
 
 | Dataset | Content | Local path | Source | Licence |
 |---|---|---|---|---|
-| NSE Integrated Filing XBRL | Quarterly results of 19 listed companies, Mar 2025 – Sep 2026, standalone and consolidated (276 filings) | `raw/xbrl/` | [NSE – Integrated Filing (Financials)](https://www.nseindia.com/companies-listing/corporate-integrated-filing?integratedType=integratedfilingfinancials) | Public regulatory filings |
+| NSE Integrated Filing (Financials) | Quarterly results of 19 listed companies, Mar 2025 – Sep 2026, standalone and consolidated: 276 filings, each an HTML statement paired with its XBRL (about 940k facts, 365 MB) | `raw/nse/` | [NSE – Integrated Filing (Financials)](https://www.nseindia.com/companies-listing/corporate-integrated-filing?integratedType=integratedfilingfinancials) | Public regulatory filings |
 | FiNER-139 | 1.1M sentences annotated with 139 XBRL entity types | `external/finer139/` | [huggingface.co/datasets/nlpaueb/finer-139](https://huggingface.co/datasets/nlpaueb/finer-139) | CC BY-SA 4.0 |
 | TAT-QA | 16.5k questions over hybrid table and text contexts from financial reports | `external/tatqa/` | [github.com/NExTplusplus/TAT-QA](https://github.com/NExTplusplus/TAT-QA) | CC BY 4.0 |
 | FinQA | 8.3k numerical reasoning questions over earnings reports | `external/finqa/` | [github.com/czyssrs/FinQA](https://github.com/czyssrs/FinQA) | MIT |
 
-The XBRL filings are listed in [`raw/xbrl/xbrl_index.txt`](raw/xbrl/xbrl_index.txt) and downloaded with
-[`scripts/download_xbrl.sh`](../scripts/download_xbrl.sh).
+### NSE filings
+
+Each NSE filing provides two files, which together form one training example:
+
+| File | Role |
+|---|---|
+| `<period>_<statement>_<id>.html` | Human-readable results statement — model input |
+| `<period>_<statement>_<id>.xml` | XBRL facts for the same statement — exact labels |
+
+They are fetched from NSE's public filing API with
+[`scripts/download_nse_filings.py`](../scripts/download_nse_filings.py), which also writes
+[`raw/nse/manifest.csv`](raw/nse/manifest.csv). Re-running the script skips files already present.
+
+NSE lists 278 filings for this set. Two revised L&T filings for March 2025 return
+404 from the NSE archive and are marked as errors in the manifest; the original
+L&T filings for that quarter are present.
+
+```bash
+python scripts/download_nse_filings.py                    # default 19 companies
+python scripts/download_nse_filings.py --symbols TCS INFY # a subset
+```
 
 ## Evaluation data
 
