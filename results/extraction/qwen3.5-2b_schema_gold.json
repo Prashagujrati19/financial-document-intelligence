@@ -1,0 +1,2276 @@
+{
+ "model": "qwen3.5:2b",
+ "set": "gold",
+ "schema": true,
+ "summary": {
+  "examples": 24,
+  "gold_cells": 207,
+  "json_parse_rate": 1.0,
+  "schema_validity": 1.0,
+  "unit_accuracy": 1.0,
+  "column_accuracy": 0.7083333333333334,
+  "exact_match": 0.855072463768116,
+  "within_0.5pct": 0.8647342995169082,
+  "precision": 0.855072463768116,
+  "recall": 0.855072463768116,
+  "f1": 0.855072463768116,
+  "hallucination_rate": 0.011363636363636364,
+  "per_metric_exact": {
+   "borrowings_current": 1.0,
+   "borrowings_non_current": 1.0,
+   "capital_expenditure": 0.0,
+   "cash_and_cash_equivalents": 1.0,
+   "cost_of_materials_consumed": 0.7272727272727273,
+   "current_assets": 1.0,
+   "current_liabilities": 1.0,
+   "depreciation_and_amortisation": 1.0,
+   "employee_benefit_expense": 1.0,
+   "finance_costs": 1.0,
+   "inventories": 1.0,
+   "net_profit": 0.8181818181818182,
+   "operating_cash_flow": 0.9,
+   "other_income": 0.6363636363636364,
+   "profit_before_tax": 1.0,
+   "revenue_from_operations": 0.2,
+   "tax_expense": 0.8,
+   "total_assets": 1.0,
+   "total_equity": 0.8181818181818182,
+   "total_expenses": 1.0,
+   "total_income": 1.0,
+   "total_liabilities": 1.0,
+   "trade_receivables": 0.7272727272727273
+  },
+  "seconds_per_example": 8.56234938899676,
+  "output_tokens_per_second": 38.959322748732035,
+  "by_statement": {
+   "balance_sheet": {
+    "examples": 8,
+    "gold_cells": 84,
+    "json_parse_rate": 1.0,
+    "schema_validity": 1.0,
+    "unit_accuracy": 1.0,
+    "column_accuracy": 0.25,
+    "exact_match": 0.9404761904761905,
+    "within_0.5pct": 0.9404761904761905,
+    "precision": 0.9404761904761905,
+    "recall": 0.9404761904761905,
+    "f1": 0.9404761904761905,
+    "hallucination_rate": 0.0
+   },
+   "profit_loss": {
+    "examples": 8,
+    "gold_cells": 103,
+    "json_parse_rate": 1.0,
+    "schema_validity": 1.0,
+    "unit_accuracy": 1.0,
+    "column_accuracy": 1.0,
+    "exact_match": 0.8640776699029126,
+    "within_0.5pct": 0.883495145631068,
+    "precision": 0.8640776699029126,
+    "recall": 0.8640776699029126,
+    "f1": 0.8640776699029126,
+    "hallucination_rate": 0.005681818181818182
+   },
+   "cash_flow": {
+    "examples": 8,
+    "gold_cells": 20,
+    "json_parse_rate": 1.0,
+    "schema_validity": 1.0,
+    "unit_accuracy": 1.0,
+    "column_accuracy": 0.875,
+    "exact_match": 0.45,
+    "within_0.5pct": 0.45,
+    "precision": 0.45,
+    "recall": 0.45,
+    "f1": 0.45,
+    "hallucination_rate": 0.09375
+   }
+  }
+ },
+ "predictions": [
+  {
+   "id": "MM_FY2025_standalone_balance_sheet",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "total_assets": [
+      99648.91,
+      83708.56
+     ],
+     "current_assets": [
+      47663.9,
+      35519.93
+     ],
+     "inventories": [
+      10333.34,
+      9718.04
+     ],
+     "trade_receivables": [
+      5725.57,
+      4567.87
+     ],
+     "cash_and_cash_equivalents": [
+      1264.39,
+      1876.03
+     ],
+     "total_equity": [
+      61585.1,
+      52291.18
+     ],
+     "borrowings_non_current": [
+      1055.9,
+      1134.86
+     ],
+     "borrowings_current": [
+      79.15,
+      450.03
+     ],
+     "current_liabilities": [
+      32079.79,
+      25941.68
+     ],
+     "total_liabilities": [
+      5984.02,
+      5475.7
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      99648.91,\n      83708.56\n    ],\n    \"current_assets\": [\n      47663.9,\n      35519.93\n    ],\n    \"inventories\": [\n      10333.34,\n      9718.04\n    ],\n    \"trade_receivables\": [\n      5725.57,\n      4567.87\n    ],\n    \"cash_and_cash_equivalents\": [\n      1264.39,\n      1876.03\n    ],\n    \"total_equity\": [\n      61585.1,\n      52291.18\n    ],\n    \"borrowings_non_current\": [\n      1055.9,\n      1134.86\n    ],\n    \"borrowings_current\": [\n      79.15,\n      450.03\n    ],\n    \"current_liabilities\": [\n      32079.79,\n      25941.68\n    ],\n    \"total_liabilities\": [\n      5984.02,\n      5475.7\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      99648.91,
+      null
+     ],
+     "current_assets": [
+      47663.9,
+      null
+     ],
+     "inventories": [
+      10333.34,
+      null
+     ],
+     "trade_receivables": [
+      5725.57,
+      null
+     ],
+     "cash_and_cash_equivalents": [
+      1264.39,
+      null
+     ],
+     "total_equity": [
+      61585.1,
+      null
+     ],
+     "current_liabilities": [
+      32079.79,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2025_standalone_profit_loss",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      24,
+      116483.68
+     ],
+     "other_income": [
+      1711.87,
+      1956.08
+     ],
+     "total_income": [
+      120336.4,
+      103291.85
+     ],
+     "cost_of_materials_consumed": [
+      81822.23,
+      71313.4
+     ],
+     "employee_benefit_expense": [
+      4881.48,
+      4463.19
+     ],
+     "finance_costs": [
+      250.47,
+      140.48
+     ],
+     "depreciation_and_amortisation": [
+      4226.78,
+      3488.01
+     ],
+     "total_expenses": [
+      104686.28,
+      89834.07
+     ],
+     "profit_before_tax": [
+      15650.12,
+      13457.78
+     ],
+     "tax_expense": [
+      3678.11,
+      2777.39
+     ],
+     "net_profit": [
+      11854.96,
+      10642.29
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      24,\n      116483.68\n    ],\n    \"other_income\": [\n      1711.87,\n      1956.08\n    ],\n    \"total_income\": [\n      120336.40,\n      103291.85\n    ],\n    \"cost_of_materials_consumed\": [\n      81822.23,\n      71313.40\n    ],\n    \"employee_benefit_expense\": [\n      4881.48,\n      4463.19\n    ],\n    \"finance_costs\": [\n      250.47,\n      140.48\n    ],\n    \"depreciation_and_amortisation\": [\n      4226.78,\n      3488.01\n    ],\n    \"total_expenses\": [\n      104686.28,\n      89834.07\n    ],\n    \"profit_before_tax\": [\n      15650.12,\n      13457.78\n    ],\n    \"tax_expense\": [\n      3678.11,\n      2777.39\n    ],\n    \"net_profit\": [\n      11854.96,\n      10642.29\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "other_income": [
+      1711.87,
+      null
+     ],
+     "total_income": [
+      120336.4,
+      null
+     ],
+     "cost_of_materials_consumed": [
+      81822.23,
+      null
+     ],
+     "employee_benefit_expense": [
+      4881.48,
+      null
+     ],
+     "finance_costs": [
+      250.47,
+      null
+     ],
+     "depreciation_and_amortisation": [
+      4226.78,
+      null
+     ],
+     "total_expenses": [
+      104686.28,
+      null
+     ],
+     "profit_before_tax": [
+      15650.12,
+      null
+     ],
+     "net_profit": [
+      11854.96,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2025_standalone_cash_flow",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      16617.2,
+      11473.6
+     ],
+     "capital_expenditure": [
+      5114.9,
+      5042.0
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      16617.2,\n      11473.6\n    ],\n    \"capital_expenditure\": [\n      5114.9,\n      5042.0\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      16617.2,
+      null
+     ],
+     "capital_expenditure": [
+      -5114.92,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2025_consolidated_balance_sheet",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "total_assets": [
+      277586.27,
+      236300.73
+     ],
+     "current_assets": [
+      126573.27,
+      98265.64
+     ],
+     "inventories": [
+      20330.93,
+      18590.47
+     ],
+     "trade_receivables": [
+      256.54,
+      270.66
+     ],
+     "cash_and_cash_equivalents": [
+      4923.89,
+      4530.1
+     ],
+     "total_equity": [
+      89098.0,
+      77509.34
+     ],
+     "borrowings_non_current": [
+      79707.19,
+      67719.69
+     ],
+     "borrowings_current": [
+      41465.76,
+      35483.54
+     ],
+     "current_liabilities": [
+      90322.01,
+      75545.65
+     ],
+     "total_liabilities": [
+      98166.26,
+      83245.74
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      277586.27,\n      236300.73\n    ],\n    \"current_assets\": [\n      126573.27,\n      98265.64\n    ],\n    \"inventories\": [\n      20330.93,\n      18590.47\n    ],\n    \"trade_receivables\": [\n      256.54,\n      270.66\n    ],\n    \"cash_and_cash_equivalents\": [\n      4923.89,\n      4530.10\n    ],\n    \"total_equity\": [\n      89098.00,\n      77509.34\n    ],\n    \"borrowings_non_current\": [\n      79707.19,\n      67719.69\n    ],\n    \"borrowings_current\": [\n      41465.76,\n      35483.54\n    ],\n    \"current_liabilities\": [\n      90322.01,\n      75545.65\n    ],\n    \"total_liabilities\": [\n      98166.26,\n      83245.74\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      277586.27,
+      null
+     ],
+     "current_assets": [
+      126573.27,
+      null
+     ],
+     "inventories": [
+      20330.93,
+      null
+     ],
+     "trade_receivables": [
+      8279.7,
+      null
+     ],
+     "cash_and_cash_equivalents": [
+      4923.89,
+      null
+     ],
+     "total_equity": [
+      89098.0,
+      null
+     ],
+     "borrowings_non_current": [
+      79707.19,
+      null
+     ],
+     "borrowings_current": [
+      41465.76,
+      null
+     ],
+     "current_liabilities": [
+      90322.01,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2025_consolidated_profit_loss",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      158749.75,
+      138279.3
+     ],
+     "other_income": [
+      2181.05,
+      2176.42
+     ],
+     "total_income": [
+      161391.87,
+      141254.69
+     ],
+     "cost_of_materials_consumed": [
+      88111.05,
+      77848.82
+     ],
+     "employee_benefit_expense": [
+      11126.17,
+      10624.33
+     ],
+     "finance_costs": [
+      9083.39,
+      7488.21
+     ],
+     "depreciation_and_amortisation": [
+      6073.65,
+      4723.78
+     ],
+     "total_expenses": [
+      143849.67,
+      126398.33
+     ],
+     "profit_before_tax": [
+      19079.62,
+      15977.79
+     ],
+     "tax_expense": [
+      4851.93,
+      3597.39
+     ],
+     "net_profit": [
+      14073.17,
+      12269.82
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      158749.75,\n      138279.30\n    ],\n    \"other_income\": [\n      2181.05,\n      2176.42\n    ],\n    \"total_income\": [\n      161391.87,\n      141254.69\n    ],\n    \"cost_of_materials_consumed\": [\n      88111.05,\n      77848.82\n    ],\n    \"employee_benefit_expense\": [\n      11126.17,\n      10624.33\n    ],\n    \"finance_costs\": [\n      9083.39,\n      7488.21\n    ],\n    \"depreciation_and_amortisation\": [\n      6073.65,\n      4723.78\n    ],\n    \"total_expenses\": [\n      143849.67,\n      126398.33\n    ],\n    \"profit_before_tax\": [\n      19079.62,\n      15977.79\n    ],\n    \"tax_expense\": [\n      4851.93,\n      3597.39\n    ],\n    \"net_profit\": [\n      14073.17,\n      12269.82\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "other_income": [
+      2181.05,
+      null
+     ],
+     "total_income": [
+      161391.87,
+      null
+     ],
+     "cost_of_materials_consumed": [
+      88111.05,
+      null
+     ],
+     "employee_benefit_expense": [
+      11126.17,
+      null
+     ],
+     "finance_costs": [
+      9083.39,
+      null
+     ],
+     "depreciation_and_amortisation": [
+      6073.65,
+      null
+     ],
+     "total_expenses": [
+      143849.67,
+      null
+     ],
+     "net_profit": [
+      14073.17,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2025_consolidated_cash_flow",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      7936.5,
+      -1633.85
+     ],
+     "capital_expenditure": [
+      10391.95,
+      9945.99
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      7936.5,\n      -1633.85\n    ],\n    \"capital_expenditure\": [\n      10391.95,\n      9945.99\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      3175.81,
+      null
+     ],
+     "capital_expenditure": [
+      -10391.95,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2026_standalone_balance_sheet",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "total_assets": [
+      120602.68,
+      99648.91
+     ],
+     "current_assets": [
+      59354.5,
+      47663.9
+     ],
+     "inventories": [
+      10305.86,
+      10333.34
+     ],
+     "trade_receivables": [
+      6485.75,
+      5725.57
+     ],
+     "cash_and_cash_equivalents": [
+      760.78,
+      1264.39
+     ],
+     "total_equity": [
+      120602.68,
+      99648.91
+     ],
+     "borrowings_non_current": [
+      526.54,
+      1055.9
+     ],
+     "borrowings_current": [
+      529.55,
+      79.15
+     ],
+     "current_liabilities": [
+      40437.5,
+      32079.79
+     ],
+     "total_liabilities": [
+      5840.02,
+      5984.02
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      120602.68,\n      99648.91\n    ],\n    \"current_assets\": [\n      59354.50,\n      47663.90\n    ],\n    \"inventories\": [\n      10305.86,\n      10333.34\n    ],\n    \"trade_receivables\": [\n      6485.75,\n      5725.57\n    ],\n    \"cash_and_cash_equivalents\": [\n      760.78,\n      1264.39\n    ],\n    \"total_equity\": [\n      120602.68,\n      99648.91\n    ],\n    \"borrowings_non_current\": [\n      526.54,\n      1055.90\n    ],\n    \"borrowings_current\": [\n      529.55,\n      79.15\n    ],\n    \"current_liabilities\": [\n      40437.50,\n      32079.79\n    ],\n    \"total_liabilities\": [\n      5840.02,\n      5984.02\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      120602.68,
+      99648.91
+     ],
+     "current_assets": [
+      null,
+      47663.9
+     ],
+     "inventories": [
+      10305.86,
+      10333.34
+     ],
+     "trade_receivables": [
+      6485.75,
+      5725.57
+     ],
+     "cash_and_cash_equivalents": [
+      760.78,
+      1264.39
+     ],
+     "total_equity": [
+      74325.16,
+      61585.1
+     ],
+     "borrowings_non_current": [
+      526.54,
+      null
+     ],
+     "borrowings_current": [
+      529.55,
+      null
+     ],
+     "current_liabilities": [
+      40437.5,
+      32079.79
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2026_standalone_profit_loss",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      24,
+      116483.68
+     ],
+     "other_income": [
+      2774.94,
+      1711.87
+     ],
+     "total_income": [
+      150540.29,
+      120336.4
+     ],
+     "cost_of_materials_consumed": [
+      104783.5,
+      81822.23
+     ],
+     "employee_benefit_expense": [
+      5290.29,
+      4881.48
+     ],
+     "finance_costs": [
+      249.58,
+      250.47
+     ],
+     "depreciation_and_amortisation": [
+      4292.68,
+      4226.78
+     ],
+     "total_expenses": [
+      129817.89,
+      104686.28
+     ],
+     "profit_before_tax": [
+      20624.21,
+      15650.12
+     ],
+     "tax_expense": [
+      5171.1,
+      3678.11
+     ],
+     "net_profit": [
+      15560.99,
+      11796.24
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      24,\n      116483.68\n    ],\n    \"other_income\": [\n      2774.94,\n      1711.87\n    ],\n    \"total_income\": [\n      150540.29,\n      120336.40\n    ],\n    \"cost_of_materials_consumed\": [\n      104783.50,\n      81822.23\n    ],\n    \"employee_benefit_expense\": [\n      5290.29,\n      4881.48\n    ],\n    \"finance_costs\": [\n      249.58,\n      250.47\n    ],\n    \"depreciation_and_amortisation\": [\n      4292.68,\n      4226.78\n    ],\n    \"total_expenses\": [\n      129817.89,\n      104686.28\n    ],\n    \"profit_before_tax\": [\n      20624.21,\n      15650.12\n    ],\n    \"tax_expense\": [\n      5171.10,\n      3678.11\n    ],\n    \"net_profit\": [\n      15560.99,\n      11796.24\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "other_income": [
+      2774.94,
+      1711.87
+     ],
+     "total_income": [
+      150540.29,
+      120336.4
+     ],
+     "cost_of_materials_consumed": [
+      104783.5,
+      81822.23
+     ],
+     "employee_benefit_expense": [
+      5290.29,
+      4881.48
+     ],
+     "finance_costs": [
+      249.58,
+      250.47
+     ],
+     "depreciation_and_amortisation": [
+      4292.68,
+      4226.78
+     ],
+     "total_expenses": [
+      129817.89,
+      104686.28
+     ],
+     "profit_before_tax": [
+      20624.21,
+      15650.12
+     ],
+     "net_profit": [
+      15638.93,
+      11854.96
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2026_standalone_cash_flow",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      22758.49,
+      16617.2
+     ],
+     "capital_expenditure": [
+      6307.85,
+      5114.92
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      22758.49,\n      16617.20\n    ],\n    \"capital_expenditure\": [\n      6307.85,\n      5114.92\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      22758.49,
+      16617.2
+     ],
+     "capital_expenditure": [
+      -6307.85,
+      -5114.92
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2026_consolidated_balance_sheet",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "total_assets": [
+      317634.64,
+      277586.27
+     ],
+     "current_assets": [
+      147139.62,
+      126573.27
+     ],
+     "inventories": [
+      22044.11,
+      20330.93
+     ],
+     "trade_receivables": [
+      207.76,
+      256.54
+     ],
+     "cash_and_cash_equivalents": [
+      4292.24,
+      4923.89
+     ],
+     "total_equity": [
+      109491.0,
+      89098.0
+     ],
+     "borrowings_non_current": [
+      73469.93,
+      79707.19
+     ],
+     "borrowings_current": [
+      56144.57,
+      41465.76
+     ],
+     "current_liabilities": [
+      116098.56,
+      90322.01
+     ],
+     "total_liabilities": [
+      92045.08,
+      98166.26
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      317634.64,\n      277586.27\n    ],\n    \"current_assets\": [\n      147139.62,\n      126573.27\n    ],\n    \"inventories\": [\n      22044.11,\n      20330.93\n    ],\n    \"trade_receivables\": [\n      207.76,\n      256.54\n    ],\n    \"cash_and_cash_equivalents\": [\n      4292.24,\n      4923.89\n    ],\n    \"total_equity\": [\n      109491.00,\n      89098.00\n    ],\n    \"borrowings_non_current\": [\n      73469.93,\n      79707.19\n    ],\n    \"borrowings_current\": [\n      56144.57,\n      41465.76\n    ],\n    \"current_liabilities\": [\n      116098.56,\n      90322.01\n    ],\n    \"total_liabilities\": [\n      92045.08,\n      98166.26\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      317634.64,
+      277586.27
+     ],
+     "current_assets": [
+      null,
+      126573.27
+     ],
+     "inventories": [
+      22044.11,
+      20330.93
+     ],
+     "trade_receivables": [
+      9064.27,
+      8279.7
+     ],
+     "cash_and_cash_equivalents": [
+      4292.24,
+      4923.89
+     ],
+     "total_equity": [
+      109491.0,
+      89098.0
+     ],
+     "borrowings_non_current": [
+      73469.93,
+      79707.19
+     ],
+     "borrowings_current": [
+      56144.57,
+      41465.76
+     ],
+     "current_liabilities": [
+      116098.56,
+      90322.01
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2026_consolidated_profit_loss",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      250000,
+      158749.75
+     ],
+     "other_income": [
+      3445.79,
+      2181.05
+     ],
+     "total_income": [
+      202084.34,
+      161391.87
+     ],
+     "cost_of_materials_consumed": [
+      113553.14,
+      88111.05
+     ],
+     "employee_benefit_expense": [
+      12730.62,
+      11126.17
+     ],
+     "finance_costs": [
+      9590.85,
+      9083.39
+     ],
+     "depreciation_and_amortisation": [
+      7322.02,
+      6073.65
+     ],
+     "total_expenses": [
+      178571.55,
+      143849.67
+     ],
+     "profit_before_tax": [
+      25184.76,
+      19079.62
+     ],
+     "tax_expense": [
+      6769.35,
+      4851.93
+     ],
+     "net_profit": [
+      18621.71,
+      14073.17
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      250000,\n      158749.75\n    ],\n    \"other_income\": [\n      3445.79,\n      2181.05\n    ],\n    \"total_income\": [\n      202084.34,\n      161391.87\n    ],\n    \"cost_of_materials_consumed\": [\n      113553.14,\n      88111.05\n    ],\n    \"employee_benefit_expense\": [\n      12730.62,\n      11126.17\n    ],\n    \"finance_costs\": [\n      9590.85,\n      9083.39\n    ],\n    \"depreciation_and_amortisation\": [\n      7322.02,\n      6073.65\n    ],\n    \"total_expenses\": [\n      178571.55,\n      143849.67\n    ],\n    \"profit_before_tax\": [\n      25184.76,\n      19079.62\n    ],\n    \"tax_expense\": [\n      6769.35,\n      4851.93\n    ],\n    \"net_profit\": [\n      18621.71,\n      14073.17\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "other_income": [
+      3445.79,
+      2181.05
+     ],
+     "total_income": [
+      202084.34,
+      161391.87
+     ],
+     "cost_of_materials_consumed": [
+      113553.14,
+      88111.05
+     ],
+     "employee_benefit_expense": [
+      12730.62,
+      11126.17
+     ],
+     "finance_costs": [
+      9590.85,
+      9083.39
+     ],
+     "depreciation_and_amortisation": [
+      7322.02,
+      6073.65
+     ],
+     "total_expenses": [
+      178571.55,
+      143849.67
+     ],
+     "net_profit": [
+      18621.71,
+      14073.17
+     ]
+    }
+   }
+  },
+  {
+   "id": "MM_FY2026_consolidated_cash_flow",
+   "prediction": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      11657.36,
+      3175.81
+     ],
+     "capital_expenditure": [
+      9605.45,
+      10391.95
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR crore\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      11657.36,\n      3175.81\n    ],\n    \"capital_expenditure\": [\n      9605.45,\n      10391.95\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR crore",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      11657.36,
+      3175.81
+     ],
+     "capital_expenditure": [
+      -9605.45,
+      -10391.95
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2025_standalone_balance_sheet",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1256202,
+      1102848
+     ],
+     "current_assets": [
+      232522,
+      177624
+     ],
+     "inventories": [
+      51230,
+      41196
+     ],
+     "trade_receivables": [
+      65377,
+      46013
+     ],
+     "cash_and_cash_equivalents": [
+      780,
+      4557
+     ],
+     "total_equity": [
+      940467,
+      839820
+     ],
+     "borrowings_non_current": [
+      null,
+      null
+     ],
+     "borrowings_current": [
+      null,
+      null
+     ],
+     "current_liabilities": [
+      267207,
+      229287
+     ],
+     "total_liabilities": [
+      315735,
+      263028
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": null\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": null\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      1256202,\n      1102848\n    ],\n    \"current_assets\": [\n      232522,\n      177624\n    ],\n    \"inventories\": [\n      51230,\n      41196\n    ],\n    \"trade_receivables\": [\n      65377,\n      46013\n    ],\n    \"cash_and_cash_equivalents\": [\n      780,\n      4557\n    ],\n    \"total_equity\": [\n      940467,\n      839820\n    ],\n    \"borrowings_non_current\": [\n      null,\n      null\n    ],\n    \"borrowings_current\": [\n      null,\n      null\n    ],\n    \"current_liabilities\": [\n      267207,\n      229287\n    ],\n    \"total_liabilities\": [\n      315735,\n      263028\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1256202.0,
+      null
+     ],
+     "current_assets": [
+      232522.0,
+      null
+     ],
+     "inventories": [
+      51230.0,
+      null
+     ],
+     "trade_receivables": [
+      65377.0,
+      null
+     ],
+     "cash_and_cash_equivalents": [
+      780.0,
+      null
+     ],
+     "total_equity": [
+      940467.0,
+      null
+     ],
+     "current_liabilities": [
+      267207.0,
+      null
+     ],
+     "total_liabilities": [
+      315735.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2025_standalone_profit_loss",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      22,
+      350
+     ],
+     "other_income": [
+      351,
+      47504
+     ],
+     "total_income": [
+      1566505,
+      1447874
+     ],
+     "cost_of_materials_consumed": [
+      351,
+      529271
+     ],
+     "employee_benefit_expense": [
+      61370,
+      54784
+     ],
+     "finance_costs": [
+      1931,
+      1932
+     ],
+     "depreciation_and_amortisation": [
+      31593,
+      30223
+     ],
+     "total_expenses": [
+      1374673,
+      1277470
+     ],
+     "profit_before_tax": [
+      191832,
+      170404
+     ],
+     "tax_expense": [
+      52280,
+      38310
+     ],
+     "net_profit": [
+      139552,
+      132094
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      22,\n      350\n    ],\n    \"other_income\": [\n      351,\n      47504\n    ],\n    \"total_income\": [\n      1566505,\n      1447874\n    ],\n    \"cost_of_materials_consumed\": [\n      351,\n      529271\n    ],\n    \"employee_benefit_expense\": [\n      61370,\n      54784\n    ],\n    \"finance_costs\": [\n      1931,\n      1932\n    ],\n    \"depreciation_and_amortisation\": [\n      31593,\n      30223\n    ],\n    \"total_expenses\": [\n      1374673,\n      1277470\n    ],\n    \"profit_before_tax\": [\n      191832,\n      170404\n    ],\n    \"tax_expense\": [\n      52280,\n      38310\n    ],\n    \"net_profit\": [\n      139552,\n      132094\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      1519001.0,
+      null
+     ],
+     "other_income": [
+      47504.0,
+      null
+     ],
+     "total_income": [
+      1566505.0,
+      null
+     ],
+     "cost_of_materials_consumed": [
+      529271.0,
+      null
+     ],
+     "employee_benefit_expense": [
+      61370.0,
+      null
+     ],
+     "finance_costs": [
+      1931.0,
+      null
+     ],
+     "depreciation_and_amortisation": [
+      31593.0,
+      null
+     ],
+     "total_expenses": [
+      1374673.0,
+      null
+     ],
+     "profit_before_tax": [
+      191832.0,
+      null
+     ],
+     "tax_expense": [
+      52280.0,
+      null
+     ],
+     "net_profit": [
+      139552.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2025_standalone_cash_flow",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      140124,
+      151670
+     ],
+     "capital_expenditure": [
+      83486,
+      67269
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      140124,\n      151670\n    ],\n    \"capital_expenditure\": [\n      83486,\n      67269\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      140124.0,
+      null
+     ],
+     "capital_expenditure": [
+      -83486.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2025_consolidated_balance_sheet",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1319718,
+      1153508
+     ],
+     "current_assets": [
+      295242,
+      226338
+     ],
+     "inventories": [
+      69132,
+      53181
+     ],
+     "trade_receivables": [
+      65397,
+      45968
+     ],
+     "cash_and_cash_equivalents": [
+      1845,
+      26595
+     ],
+     "total_equity": [
+      962399,
+      856360
+     ],
+     "borrowings_non_current": [
+      null,
+      null
+     ],
+     "borrowings_current": [
+      null,
+      null
+     ],
+     "current_liabilities": [
+      305705,
+      259518
+     ],
+     "total_liabilities": [
+      357319,
+      297148
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": null\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": null\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      1319718,\n      1153508\n    ],\n    \"current_assets\": [\n      295242,\n      226338\n    ],\n    \"inventories\": [\n      69132,\n      53181\n    ],\n    \"trade_receivables\": [\n      65397,\n      45968\n    ],\n    \"cash_and_cash_equivalents\": [\n      1845,\n      26595\n    ],\n    \"total_equity\": [\n      962399,\n      856360\n    ],\n    \"borrowings_non_current\": [\n      null,\n      null\n    ],\n    \"borrowings_current\": [\n      null,\n      null\n    ],\n    \"current_liabilities\": [\n      305705,\n      259518\n    ],\n    \"total_liabilities\": [\n      357319,\n      297148\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1319718.0,
+      null
+     ],
+     "current_assets": [
+      295242.0,
+      null
+     ],
+     "inventories": [
+      69132.0,
+      null
+     ],
+     "trade_receivables": [
+      65397.0,
+      null
+     ],
+     "cash_and_cash_equivalents": [
+      1845.0,
+      null
+     ],
+     "total_equity": [
+      962399.0,
+      null
+     ],
+     "current_liabilities": [
+      305705.0,
+      null
+     ],
+     "total_liabilities": [
+      357319.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2025_consolidated_profit_loss",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      1529130,
+      1418582
+     ],
+     "other_income": [
+      50222,
+      40935
+     ],
+     "total_income": [
+      1579352,
+      1459517
+     ],
+     "cost_of_materials_consumed": [
+      873183,
+      789153
+     ],
+     "employee_benefit_expense": [
+      70260,
+      63016
+     ],
+     "finance_costs": [
+      1942,
+      1936
+     ],
+     "depreciation_and_amortisation": [
+      56082,
+      52558
+     ],
+     "total_expenses": [
+      1385591,
+      1287813
+     ],
+     "profit_before_tax": [
+      196200,
+      174245
+     ],
+     "tax_expense": [
+      51198,
+      39363
+     ],
+     "net_profit": [
+      145002,
+      134882
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      1529130,\n      1418582\n    ],\n    \"other_income\": [\n      50222,\n      40935\n    ],\n    \"total_income\": [\n      1579352,\n      1459517\n    ],\n    \"cost_of_materials_consumed\": [\n      873183,\n      789153\n    ],\n    \"employee_benefit_expense\": [\n      70260,\n      63016\n    ],\n    \"finance_costs\": [\n      1942,\n      1936\n    ],\n    \"depreciation_and_amortisation\": [\n      56082,\n      52558\n    ],\n    \"total_expenses\": [\n      1385591,\n      1287813\n    ],\n    \"profit_before_tax\": [\n      196200,\n      174245\n    ],\n    \"tax_expense\": [\n      51198,\n      39363\n    ],\n    \"net_profit\": [\n      145002,\n      134882\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      1529130.0,
+      null
+     ],
+     "other_income": [
+      50222.0,
+      null
+     ],
+     "total_income": [
+      1579352.0,
+      null
+     ],
+     "cost_of_materials_consumed": [
+      873183.0,
+      null
+     ],
+     "employee_benefit_expense": [
+      70260.0,
+      null
+     ],
+     "finance_costs": [
+      1942.0,
+      null
+     ],
+     "depreciation_and_amortisation": [
+      56082.0,
+      null
+     ],
+     "total_expenses": [
+      1385591.0,
+      null
+     ],
+     "tax_expense": [
+      51198.0,
+      null
+     ],
+     "net_profit": [
+      145002.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2025_consolidated_cash_flow",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 3
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 3
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      161362,
+      168011
+     ],
+     "capital_expenditure": [
+      102503,
+      89162
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 3\n    },\n    {\n      \"period_end\": \"2024-03-31\",\n      \"months\": 3\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      161362,\n      168011\n    ],\n    \"capital_expenditure\": [\n      102503,\n      89162\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2024-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      161362.0,
+      null
+     ],
+     "capital_expenditure": [
+      -102503.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2026_standalone_balance_sheet",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1467422,
+      1291328
+     ],
+     "current_assets": [
+      389112,
+      285234
+     ],
+     "inventories": [
+      113147,
+      69088
+     ],
+     "trade_receivables": [
+      53360,
+      65349
+     ],
+     "cash_and_cash_equivalents": [
+      633,
+      1802
+     ],
+     "total_equity": [
+      1051098,
+      944273
+     ],
+     "borrowings_non_current": [
+      null,
+      null
+     ],
+     "borrowings_current": [
+      null,
+      null
+     ],
+     "current_liabilities": [
+      364772,
+      296133
+     ],
+     "total_liabilities": [
+      416324,
+      347055
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      1467422,\n      1291328\n    ],\n    \"current_assets\": [\n      389112,\n      285234\n    ],\n    \"inventories\": [\n      113147,\n      69088\n    ],\n    \"trade_receivables\": [\n      53360,\n      65349\n    ],\n    \"cash_and_cash_equivalents\": [\n      633,\n      1802\n    ],\n    \"total_equity\": [\n      1051098,\n      944273\n    ],\n    \"borrowings_non_current\": [\n      null,\n      null\n    ],\n    \"borrowings_current\": [\n      null,\n      null\n    ],\n    \"current_liabilities\": [\n      364772,\n      296133\n    ],\n    \"total_liabilities\": [\n      416324,\n      347055\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1467422.0,
+      null
+     ],
+     "current_assets": [
+      389112.0,
+      null
+     ],
+     "inventories": [
+      113147.0,
+      null
+     ],
+     "trade_receivables": [
+      53360.0,
+      null
+     ],
+     "cash_and_cash_equivalents": [
+      633.0,
+      null
+     ],
+     "total_equity": [
+      1051098.0,
+      null
+     ],
+     "current_liabilities": [
+      364772.0,
+      null
+     ],
+     "total_liabilities": [
+      416324.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2026_standalone_profit_loss",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      21,
+      396
+     ],
+     "other_income": [
+      396,
+      397
+     ],
+     "total_income": [
+      1876580,
+      1579326
+     ],
+     "cost_of_materials_consumed": [
+      1116633,
+      873183
+     ],
+     "employee_benefit_expense": [
+      90290,
+      70057
+     ],
+     "finance_costs": [
+      2387,
+      1942
+     ],
+     "depreciation_and_amortisation": [
+      67405,
+      56070
+     ],
+     "total_expenses": [
+      1687951,
+      1385199
+     ],
+     "profit_before_tax": [
+      188629,
+      194127
+     ],
+     "tax_expense": [
+      43183,
+      38811
+     ],
+     "net_profit": [
+      144454,
+      142976
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      21,\n      396\n    ],\n    \"other_income\": [\n      396,\n      397\n    ],\n    \"total_income\": [\n      1876580,\n      1579326\n    ],\n    \"cost_of_materials_consumed\": [\n      1116633,\n      873183\n    ],\n    \"employee_benefit_expense\": [\n      90290,\n      70057\n    ],\n    \"finance_costs\": [\n      2387,\n      1942\n    ],\n    \"depreciation_and_amortisation\": [\n      67405,\n      56070\n    ],\n    \"total_expenses\": [\n      1687951,\n      1385199\n    ],\n    \"profit_before_tax\": [\n      188629,\n      194127\n    ],\n    \"tax_expense\": [\n      43183,\n      38811\n    ],\n    \"net_profit\": [\n      144454,\n      142976\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      1832661.0,
+      null
+     ],
+     "other_income": [
+      43919.0,
+      null
+     ],
+     "total_income": [
+      1876580.0,
+      null
+     ],
+     "cost_of_materials_consumed": [
+      1116633.0,
+      null
+     ],
+     "employee_benefit_expense": [
+      90290.0,
+      null
+     ],
+     "finance_costs": [
+      2387.0,
+      null
+     ],
+     "depreciation_and_amortisation": [
+      67405.0,
+      null
+     ],
+     "total_expenses": [
+      1687951.0,
+      null
+     ],
+     "profit_before_tax": [
+      188629.0,
+      null
+     ],
+     "tax_expense": [
+      44175.0,
+      null
+     ],
+     "net_profit": [
+      144454.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2026_standalone_cash_flow",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      190631,
+      161314
+     ],
+     "capital_expenditure": [
+      101215,
+      102310
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      190631,\n      161314\n    ],\n    \"capital_expenditure\": [\n      101215,\n      102310\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      190631.0,
+      null
+     ],
+     "capital_expenditure": [
+      -101215.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2026_consolidated_balance_sheet",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1488810,
+      1310163
+     ],
+     "current_assets": [
+      389574,
+      285687
+     ],
+     "inventories": [
+      113206,
+      69132
+     ],
+     "trade_receivables": [
+      53420,
+      65397
+     ],
+     "cash_and_cash_equivalents": [
+      669,
+      1845
+     ],
+     "total_equity": [
+      1071563,
+      962399
+     ],
+     "borrowings_non_current": [
+      null,
+      null
+     ],
+     "borrowings_current": [
+      null,
+      null
+     ],
+     "current_liabilities": [
+      364802,
+      296150
+     ],
+     "total_liabilities": [
+      417247,
+      347764
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"total_assets\": [\n      1488810,\n      1310163\n    ],\n    \"current_assets\": [\n      389574,\n      285687\n    ],\n    \"inventories\": [\n      113206,\n      69132\n    ],\n    \"trade_receivables\": [\n      53420,\n      65397\n    ],\n    \"cash_and_cash_equivalents\": [\n      669,\n      1845\n    ],\n    \"total_equity\": [\n      1071563,\n      962399\n    ],\n    \"borrowings_non_current\": [\n      null,\n      null\n    ],\n    \"borrowings_current\": [\n      null,\n      null\n    ],\n    \"current_liabilities\": [\n      364802,\n      296150\n    ],\n    \"total_liabilities\": [\n      417247,\n      347764\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": null
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": null
+     }
+    ],
+    "values": {
+     "total_assets": [
+      1488810.0,
+      null
+     ],
+     "current_assets": [
+      389574.0,
+      null
+     ],
+     "inventories": [
+      113206.0,
+      69132.0
+     ],
+     "trade_receivables": [
+      53420.0,
+      65397.0
+     ],
+     "cash_and_cash_equivalents": [
+      669.0,
+      1845.0
+     ],
+     "total_equity": [
+      1071563.0,
+      962399.0
+     ],
+     "current_liabilities": [
+      364802.0,
+      null
+     ],
+     "total_liabilities": [
+      417247.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2026_consolidated_profit_loss",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      21,
+      475
+     ],
+     "other_income": [
+      476,
+      43572
+     ],
+     "total_income": [
+      1876732,
+      1579352
+     ],
+     "cost_of_materials_consumed": [
+      476,
+      1116635
+     ],
+     "employee_benefit_expense": [
+      90497,
+      70260
+     ],
+     "finance_costs": [
+      2387,
+      1942
+     ],
+     "depreciation_and_amortisation": [
+      67417,
+      56082
+     ],
+     "total_expenses": [
+      1688402,
+      1385591
+     ],
+     "profit_before_tax": [
+      191185,
+      196200
+     ],
+     "tax_expense": [
+      44390,
+      51198
+     ],
+     "net_profit": [
+      146795,
+      145002
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"revenue_from_operations\": [\n      21,\n      475\n    ],\n    \"other_income\": [\n      476,\n      43572\n    ],\n    \"total_income\": [\n      1876732,\n      1579352\n    ],\n    \"cost_of_materials_consumed\": [\n      476,\n      1116635\n    ],\n    \"employee_benefit_expense\": [\n      90497,\n      70260\n    ],\n    \"finance_costs\": [\n      2387,\n      1942\n    ],\n    \"depreciation_and_amortisation\": [\n      67417,\n      56082\n    ],\n    \"total_expenses\": [\n      1688402,\n      1385591\n    ],\n    \"profit_before_tax\": [\n      191185,\n      196200\n    ],\n    \"tax_expense\": [\n      44390,\n      51198\n    ],\n    \"net_profit\": [\n      146795,\n      145002\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "revenue_from_operations": [
+      1833160.0,
+      1529130.0
+     ],
+     "other_income": [
+      43572.0,
+      50222.0
+     ],
+     "total_income": [
+      1876732.0,
+      1579352.0
+     ],
+     "cost_of_materials_consumed": [
+      1116635.0,
+      873183.0
+     ],
+     "employee_benefit_expense": [
+      90497.0,
+      70260.0
+     ],
+     "finance_costs": [
+      2387.0,
+      1942.0
+     ],
+     "depreciation_and_amortisation": [
+      67417.0,
+      56082.0
+     ],
+     "total_expenses": [
+      1688402.0,
+      1385591.0
+     ],
+     "tax_expense": [
+      44390.0,
+      51198.0
+     ],
+     "net_profit": [
+      146795.0,
+      145002.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "MSIL_FY2026_consolidated_cash_flow",
+   "prediction": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      190999,
+      161800
+     ],
+     "capital_expenditure": [
+      101227,
+      102307
+     ]
+    }
+   },
+   "raw": "{\n  \"unit\": \"INR million\",\n  \"columns\": [\n    {\n      \"period_end\": \"2026-03-31\",\n      \"months\": 12\n    },\n    {\n      \"period_end\": \"2025-03-31\",\n      \"months\": 12\n    }\n  ],\n  \"values\": {\n    \"operating_cash_flow\": [\n      190999,\n      161800\n    ],\n    \"capital_expenditure\": [\n      101227,\n      102307\n    ]\n  }\n}",
+   "gold": {
+    "unit": "INR million",
+    "columns": [
+     {
+      "period_end": "2026-03-31",
+      "months": 12
+     },
+     {
+      "period_end": "2025-03-31",
+      "months": 12
+     }
+    ],
+    "values": {
+     "operating_cash_flow": [
+      190999.0,
+      null
+     ],
+     "capital_expenditure": [
+      -101227.0,
+      null
+     ]
+    }
+   }
+  }
+ ]
+}
