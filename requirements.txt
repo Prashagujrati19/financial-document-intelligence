@@ -1,0 +1,39 @@
+# --- Deep learning core (torch installed separately with CUDA via uv --torch-backend) ---
+transformers>=5.0
+accelerate
+peft
+trl
+datasets
+huggingface_hub
+sentence-transformers
+evaluate
+seqeval
+bertviz
+# --- Document parsing ---
+docling
+pymupdf
+pdfplumber
+lxml
+# --- Storage & retrieval ---
+qdrant-client
+rank-bm25
+# --- Data, statistics, ML ---
+numpy
+pandas
+scipy
+scikit-learn
+statsmodels
+# --- Finance data ---
+yfinance
+# --- Visualisation & report ---
+plotly
+matplotlib
+seaborn
+jinja2
+# --- App & LLM runtime ---
+streamlit
+ollama
+# --- Utilities ---
+tqdm
+python-dotenv
+ipykernel

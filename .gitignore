@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Data is downloaded, not versioned
+data/raw/annual_reports/
+data/raw/xbrl/*/
+data/external/
+data/processed/
+data/gold/
+
+# Model weights and indexes
+*.gguf
+*.safetensors
+checkpoints/
+qdrant_storage/
+*.sqlite
+*.db
+
+# Local notes and build artefacts
+PROJECT.md
+docs/FinSight_Project_Report.*
+docs/build_report.py
+*.log
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
