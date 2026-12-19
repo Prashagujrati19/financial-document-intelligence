@@ -17,10 +17,11 @@ with explanations in the narrative sections. The difficult parts are:
 | Company | Reports | Notes |
 |---|---|---|
 | Mahindra & Mahindra | FY2024, FY2025, FY2026 | |
-| Maruti Suzuki | FY2024, FY2025, FY2026 | PDFs are two-page spreads; pages are split before parsing |
+| Maruti Suzuki | FY2024, FY2025, FY2026 | |
 | Tata Motors | FY2024, FY2025 | Demerged in 2025 into passenger-vehicle (TMPV, incl. JLR) and commercial-vehicle (TMCV) companies; their FY2026 reports are used only to describe the demerger |
 
-Consolidated statements are used by default.
+Mahindra and Maruti reports are laid out as two-page spreads; each PDF page is split into its two
+printed pages before parsing. Consolidated statements are used by default.
 
 ## 3. Pipeline
 
@@ -158,7 +159,9 @@ background jobs whose per-stage status is exposed through the API and shown in t
 | 4-bit QLoRA not recommended for Qwen3.5 | 16-bit LoRA |
 | 2B LoRA exceeds a 4 GB GPU | Cloud training; local quantised inference |
 | Qwen3.5 linear-attention kernels need Triton | `triton-windows` locally; training on Linux |
-| Maruti reports are two-page spreads | Split pages so citations refer to printed pages |
+| Mahindra and Maruti reports are two-page spreads | Split pages so citations refer to printed pages |
+| Some fonts encode the second letter of "fi"/"ti" ligatures as zero-width glyphs, which sorted PyMuPDF extraction drops | Rebuild reading order from text lines, grouping lines into visual rows |
+| Page-number position differs by publisher; Tata footers repeat section start pages | Read numbers from header/footer bands, discard values repeated across pages, resolve against the previous page |
 | Reliance is a conglomerate | Used for training and peer statistics, not in the automobile peer comparison |
 | Default RAG evaluation libraries call hosted APIs | Metrics implemented locally with a local judge model |
 | Gold set is small | Report confidence intervals alongside point estimates |

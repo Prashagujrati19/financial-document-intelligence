@@ -37,3 +37,4 @@ ollama
 tqdm
 python-dotenv
 ipykernel
+pytest

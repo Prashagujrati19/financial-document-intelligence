@@ -11,9 +11,28 @@ data/
 │   └── nse/              NSE quarterly results: XBRL + HTML statement per filing, one folder per company
 │       └── manifest.csv  one row per filing (period, statement type, files, status)
 ├── external/             public datasets
+├── labels/
+│   └── page_labels.csv   page type of every printed page of the ten reports (versioned)
 ├── gold/                 hand-labelled evaluation set
 └── processed/            parsed pages, tables and training files (generated)
 ```
+
+## Page labels
+
+`labels/page_labels.csv` gives one of `balance_sheet`, `profit_loss`, `cash_flow`, `notes` or
+`other` for each of the 5,184 printed pages of the ten reports. It is produced by
+[`scripts/label_pages.py`](../scripts/label_pages.py) from the parsed pages and was checked by
+hand: every statement page, and random samples of notes and other pages.
+
+| Label | Pages |
+|---|---|
+| balance_sheet | 20 |
+| profit_loss | 22 |
+| cash_flow | 40 |
+| notes | 1,523 |
+| other | 3,578 |
+
+The statement of changes in equity, auditor's reports, Form AOC-1 and AGM notices are `other`.
 
 ## Training data
 

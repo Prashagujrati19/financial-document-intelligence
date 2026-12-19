@@ -90,6 +90,13 @@ ollama pull qwen3.5:2b
 
 # download NSE filings (XBRL + HTML statements)
 .venv/Scripts/python.exe scripts/download_nse_filings.py
+
+# split the annual reports into printed pages, then label page types
+.venv/Scripts/python.exe scripts/parse_reports.py
+.venv/Scripts/python.exe scripts/label_pages.py
+
+# tests
+.venv/Scripts/python.exe -m pytest tests
 ```
 
 On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows`.
@@ -98,7 +105,9 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 
 - [x] Environment and dependency verification
 - [x] Data collection: annual reports, XBRL filings, public datasets
-- [ ] PDF parsing with spread splitting and table extraction
+- [x] PDF parsing: spread splitting, printed page numbers, row-preserving text
+- [x] Page labels for all ten reports
+- [ ] Statement table extraction
 - [ ] Page classifiers (logistic regression, MLP, DistilBERT)
 - [ ] Gold evaluation set and XBRL-derived training data
 - [ ] Qwen3.5-2B LoRA fine-tuning and evaluation
