@@ -1,0 +1,31 @@
+{
+  "statements": 438,
+  "false_alarm_rate": 0.0,
+  "detection_rate": {
+    "unit_slip": 0.7990867579908676,
+    "extra_digit": 0.6735159817351598,
+    "dropped_digit": 0.5525114155251142,
+    "transposed": 0.18764302059496568,
+    "sign_flip": 0.684931506849315,
+    "wrong_row": 0.547945205479452
+  },
+  "overall_detection_rate": 0.5744194899124476,
+  "by_statement": {
+    "profit_loss": {
+      "unit_slip": 0.7210144927536232,
+      "extra_digit": 0.5978260869565217,
+      "dropped_digit": 0.5471014492753623,
+      "transposed": 0.15272727272727274,
+      "sign_flip": 0.5,
+      "wrong_row": 0.5362318840579711
+    },
+    "balance_sheet": {
+      "unit_slip": 0.9320987654320988,
+      "extra_digit": 0.8024691358024691,
+      "dropped_digit": 0.5617283950617284,
+      "transposed": 0.24691358024691357,
+      "sign_flip": 1.0,
+      "wrong_row": 0.5679012345679012
+    }
+  }
+}

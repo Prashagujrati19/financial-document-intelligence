@@ -1,0 +1,139 @@
+"""Accounting checks applied to extracted statement figures.
+
+Each rule returns a list of Issue objects naming the figures involved. A figure
+named in an issue is held back from analysis until it is resolved. Tolerances
+allow for rounding in printed statements (figures are rounded to the printed
+unit, so sums can differ by a few units in the last place).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+REL_TOL = 0.002   # 0.2% of the larger side
+ABS_TOL = 2.0     # two units of the printed figure
+
+
+@dataclass
+class Issue:
+    rule: str
+    metrics: tuple[str, ...]
+    message: str
+
+
+def _close(a: float, b: float) -> bool:
+    return abs(a - b) <= max(ABS_TOL, REL_TOL * max(abs(a), abs(b)))
+
+
+def _get(values: dict, metric: str):
+    v = values.get(metric)
+    return v if isinstance(v, (int, float)) else None
+
+
+def check_balance_sheet(v: dict) -> list[Issue]:
+    issues = []
+    ta, eq, tl = _get(v, "total_assets"), _get(v, "total_equity"), _get(v, "total_liabilities")
+    if None not in (ta, eq, tl) and not _close(ta, eq + tl):
+        issues.append(Issue("assets_equal_equity_plus_liabilities", ("total_assets", "total_equity", "total_liabilities"),
+                            f"total assets {ta:,.2f} differ from equity + liabilities {eq + tl:,.2f}"))
+    parts = [("current_assets", "total_assets"), ("inventories", "current_assets"),
+             ("trade_receivables", "current_assets"), ("cash_and_cash_equivalents", "current_assets"),
+             ("current_liabilities", "total_liabilities"), ("borrowings_current", "current_liabilities"),
+             ("borrowings_non_current", "total_liabilities")]
+    for part, total in parts:
+        p, t = _get(v, part), _get(v, total)
+        if None not in (p, t) and p > t + ABS_TOL:
+            issues.append(Issue("component_not_above_total", (part, total), f"{part} {p:,.2f} exceeds {total} {t:,.2f}"))
+    for m in ("total_assets", "current_assets", "inventories", "trade_receivables", "cash_and_cash_equivalents",
+              "current_liabilities", "total_liabilities", "borrowings_current", "borrowings_non_current"):
+        x = _get(v, m)
+        if x is not None and x < 0:
+            issues.append(Issue("non_negative", (m,), f"{m} is negative ({x:,.2f})"))
+    return issues
+
+
+def check_profit_loss(v: dict) -> list[Issue]:
+    issues = []
+    rev, oi, ti = _get(v, "revenue_from_operations"), _get(v, "other_income"), _get(v, "total_income")
+    if None not in (rev, oi, ti) and not _close(ti, rev + oi):
+        issues.append(Issue("total_income_is_sum", ("total_income", "revenue_from_operations", "other_income"),
+                            f"total income {ti:,.2f} differs from revenue + other income {rev + oi:,.2f}"))
+    # Net profit is not checked against PBT - tax: the NSE format adds the share of
+    # associates' profit and discontinued operations after tax.
+    pbt = _get(v, "profit_before_tax")
+    te = _get(v, "total_expenses")
+    # Materials consumed is not a safe component: a large fall in inventories
+    # (negative "changes in inventories") can make it exceed total expenses.
+    for part in ("employee_benefit_expense", "finance_costs", "depreciation_and_amortisation"):
+        p = _get(v, part)
+        if None not in (p, te) and p > te + ABS_TOL:
+            issues.append(Issue("component_not_above_total", (part, "total_expenses"), f"{part} {p:,.2f} exceeds total expenses {te:,.2f}"))
+    if None not in (pbt, rev) and rev > 0 and abs(pbt) > rev:
+        issues.append(Issue("profit_within_revenue", ("profit_before_tax", "revenue_from_operations"),
+                            f"profit before tax {pbt:,.2f} exceeds revenue {rev:,.2f}"))
+    return issues
+
+
+def check(statement: str, values: dict) -> list[Issue]:
+    """Issues for one column of one statement. The two cash-flow metrics extracted
+    (operating cash flow, capex) share no identity, so cash flow has no checks."""
+    rules = {"balance_sheet": check_balance_sheet, "profit_loss": check_profit_loss}
+    return rules[statement](values) if statement in rules else []
+
+
+# Flows that are positive in any period and accumulate over the year.
+ACCUMULATING = ("revenue_from_operations", "total_income", "total_expenses", "employee_benefit_expense",
+                "depreciation_and_amortisation", "cost_of_materials_consumed")
+# Large stable balances and flows: a tenfold change between adjacent years is
+# almost always a reading error.
+STABLE = ("revenue_from_operations", "total_income", "total_expenses", "employee_benefit_expense",
+          "depreciation_and_amortisation", "total_assets", "total_equity", "current_assets", "current_liabilities",
+          "total_liabilities")
+MAX_YEARLY_FACTOR = 5.0
+
+
+def check_columns(statement: str, columns: list[dict], values: dict) -> list[Issue]:
+    """Checks across the period columns of one statement.
+
+    * a year-to-date figure is at least the quarter it contains, and at most
+      (months ratio x 2) times it;
+    * between columns of equal length (current vs prior year), a large stable
+      figure changes by less than a factor of five.
+    """
+    issues = []
+    for metric, vals in values.items():
+        nums = [v if isinstance(v, (int, float)) else None for v in vals]
+        for i in range(len(columns)):
+            for j in range(i + 1, len(columns)):
+                a, b = nums[i] if i < len(nums) else None, nums[j] if j < len(nums) else None
+                if a is None or b is None:
+                    continue
+                mi, mj = columns[i].get("months"), columns[j].get("months")
+                if metric in ACCUMULATING and mi and mj and mi != mj and columns[i].get("period_end") == columns[j].get("period_end"):
+                    (short, ms), (long_, ml) = sorted([(a, mi), (b, mj)], key=lambda t: t[1])
+                    if short > 0 and (long_ < short - ABS_TOL or long_ > short * (ml / ms) * 2):
+                        issues.append(Issue("year_to_date_vs_quarter", (metric,),
+                                            f"{metric}: {ml}-month figure {long_:,.2f} inconsistent with "
+                                            f"{ms}-month figure {short:,.2f}"))
+                elif metric in STABLE and mi == mj and a > 0 and b > 0:
+                    factor = max(a, b) / min(a, b)
+                    if factor > MAX_YEARLY_FACTOR:
+                        issues.append(Issue("implausible_change", (metric,),
+                                            f"{metric} changes {factor:.1f}x between periods"))
+    return issues
+
+
+def check_statement(statement: str, columns: list[dict], values: dict) -> list[Issue]:
+    """All checks for an extracted statement: per column and across columns."""
+    issues = []
+    for i in range(len(columns)):
+        col = {m: v[i] for m, v in values.items() if i < len(v)}
+        issues += check(statement, col)
+    return issues + check_columns(statement, columns, values)
+
+
+def check_restatement(metric: str, as_reported: float, as_restated: float) -> Issue | None:
+    """Compare a prior-year figure with the same figure as first reported."""
+    if as_reported is None or as_restated is None or _close(as_reported, as_restated):
+        return None
+    return Issue("restated", (metric,), f"{metric} first reported as {as_reported:,.2f}, restated to {as_restated:,.2f}")
