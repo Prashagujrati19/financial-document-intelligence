@@ -10,8 +10,10 @@ it came from. A chat interface answers follow-up questions with citations.
 The first release focuses on three Indian automobile companies — Mahindra & Mahindra, Maruti Suzuki
 and Tata Motors — for FY2024 to FY2026.
 
-> **Status:** under active development. The environment, data collection and design are complete;
-> the pipeline components are being implemented. See [Roadmap](#roadmap).
+> **Status:** under active development. Parsing, page classification, the fine-tuned extraction
+> model, validation, storage, the end-to-end pipeline and the API work; analysis reports and chat
+> are in progress. See [Results](#results), the full [results report](docs/RESULTS.md) and the
+> [Roadmap](#roadmap).
 
 ---
 
@@ -19,7 +21,7 @@ and Tata Motors — for FY2024 to FY2026.
 
 ```
 Annual report PDFs
-  -> Parse            Docling + PyMuPDF; two-page spreads split; page numbers preserved
+  -> Parse            PyMuPDF; two-page spreads split; printed page numbers preserved
   -> Classify pages   balance sheet / P&L / cash flow / notes / other
   -> Extract          fine-tuned Qwen3.5-2B -> structured JSON per metric
   -> Validate         assets = liabilities + equity, components <= totals, cross-year consistency
@@ -43,14 +45,17 @@ Everything runs locally on open-weight models. No paid API is required.
 | Retrieval embeddings | bge-small-en-v1.5 | Contrastive fine-tuning with hard negatives |
 | Extraction, narrative, chat | Qwen3.5-2B | 16-bit LoRA |
 
-Qwen3.5-2B is fine-tuned on a cloud T4 GPU and served locally as a quantised GGUF model through Ollama.
-QLoRA is not used because 4-bit training is not recommended for the Qwen3.5 family.
+Qwen3.5-2B is fine-tuned on a Colab T4 GPU and served locally through Ollama. The adapter is merged
+on the local machine and its weights are written into the GGUF file Ollama serves for the base model
+(`training/patch_gguf.py`), so base and fine-tuned models run at the same quantisation (Q8_0) and
+differ only by the fine-tune. QLoRA is not used because 4-bit training is not recommended for the
+Qwen3.5 family.
 
 ## Data
 
 | Source | Use |
 |---|---|
-| NSE quarterly filings (19 companies, Mar 2025 – Sep 2026): HTML statement + XBRL | Paired input/label examples for extraction training; peer statistics |
+| NSE quarterly filings (21 companies, Mar 2025 – Sep 2026): HTML statement + XBRL | Paired input/label examples for extraction training; peer statistics |
 | FiNER-139 | Financial entity tagging |
 | TAT-QA, FinQA | Table and numerical reasoning |
 | IndFin-Bench, FinanceBench, Fin-RATE | Evaluation only |
@@ -74,6 +79,69 @@ Each stage is evaluated separately:
 Planned comparisons include base vs fine-tuned Qwen3.5-2B, model size (0.8B / 2B / 4B), LoRA rank,
 classical vs neural page classifiers, and keyword vs dense vs hybrid retrieval.
 
+## Results
+
+All test sets are held out from training; see [docs/DESIGN.md](docs/DESIGN.md) for how each split is
+built and checked, and [docs/RESULTS.md](docs/RESULTS.md) for the full report with error analysis,
+significance tests and training details.
+
+**Statement extraction** (exact match on every labelled figure; Tata Motors pages were never used
+in training or design and were run once)
+
+| Test set | Base Qwen3.5-2B, schema-constrained | Fine-tuned v1 | Fine-tuned v3 |
+|---|---|---|---|
+| **Tata Motors annual-report pages (138 figures)** | 0.725 | 0.761 | **0.978** |
+| M&M and Maruti report pages, development (207) | 0.855 | 0.642 | 0.986 |
+| ITC, NTPC, Titan NSE tables (884) | 0.931 | 1.000 | 1.000 |
+| Same tables in annual-report layout (908) | 0.668 | 0.797 | 1.000 |
+| Figures not printed on the page, Tata Motors | 9.4% | 0.9% | 0.0% |
+
+![Exact match by model and test set](results/extraction/comparison.png)
+
+The first fine-tune (v1), trained on NSE tables only, was perfect on NSE tables but no better than
+the base model on annual-report pages: it dropped the prior-year column and read note numbers as
+figures. v3 adds training tables in annual-report layout and with two years side by side, and
+gets every period column right on every test set (exact McNemar test against the base model on
+the Tata Motors pages: 35 figures to 0, p = 6e-11). A full 512-page report runs through the
+pipeline in 55 seconds on a laptop.
+
+**Page classification** (train on FY2024–25 reports, test on the four FY2026 reports, 2,113 pages;
+mean ± sd over three seeds)
+
+| Model | Parameters | Macro-F1 | Macro-F1, page headings removed |
+|---|---|---|---|
+| Logistic regression, TF-IDF | — | 0.918 | 0.891 |
+| MLP, TF-IDF (from scratch) | 1.0M | 0.967 ± 0.007 | 0.912 |
+| MLP, no class weights | 1.0M | 0.982 ± 0.015 | 0.981 |
+| DistilBERT, fine-tuned | 67M | **0.995 ± 0.003** | 0.644 |
+| DistilBERT, without rare-class oversampling | 67M | 0.684 ± 0.181 | 0.390 |
+
+DistilBERT is not significantly better than the MLP (McNemar p = 1.0; the two disagree on 23 of
+2,113 pages) and depends on page headings: with the first six lines removed its macro-F1 falls to
+0.64 while the MLP keeps 0.98. With only 10–20 training pages per statement type, DistilBERT needs
+the rare classes oversampled; without it, it labels every statement page as a cash flow statement.
+
+**Validation rules** (438 statements extracted from NSE filings, one error injected at a time)
+
+| | Rate |
+|---|---|
+| False alarms on correct statements | 0.000 |
+| Errors detected: unit slip / sign flip / extra digit | 0.80 / 0.68 / 0.67 |
+| Errors detected: dropped digit / wrong row / transposed digits | 0.55 / 0.55 / 0.19 |
+
+**Retrieval** (82 questions over eight reports, answer pages checked by hand; bge-small-en-v1.5 base)
+
+| Method | Recall@10 | MRR | MRR, narrative questions | Recall@10, statement questions |
+|---|---|---|---|---|
+| BM25 | 0.585 | 0.384 | 0.699 | 0.333 |
+| Dense | 0.366 | 0.203 | 0.274 | 0.292 |
+| Hybrid (RRF) | 0.512 | 0.328 | 0.567 | 0.354 |
+
+Hybrid does not beat BM25 (permutation test on MRR, p = 0.10) because the general-purpose embedding
+model is weak on these number-heavy reports. Questions whose answer is a statement figure are found
+poorly by every method: the same figures appear on highlights pages, ten-year summaries and notes.
+These questions are routed to the classified statement pages and the extracted figures instead.
+
 ## Setup
 
 Requirements: Python 3.12, an NVIDIA GPU with CUDA for local training of the smaller models, and
@@ -95,6 +163,14 @@ ollama pull qwen3.5:2b
 .venv/Scripts/python.exe scripts/parse_reports.py
 .venv/Scripts/python.exe scripts/label_pages.py
 
+# process one annual report end to end (needs the extractor model in Ollama)
+python scripts/process_report.py --pdf <report.pdf> --doc-id MSIL_FY2026 --company "Maruti Suzuki" --fiscal-year 2026
+
+# API: upload a report, poll its job, read the figures with their source pages
+uvicorn finsight.api.app:app
+#   POST /api/reports (multipart: file, doc_id, company, fiscal_year) -> job_id
+#   GET  /api/jobs/{job_id}, /api/documents, /api/documents/{doc_id}/facts | /issues | /pages
+
 # tests
 .venv/Scripts/python.exe -m pytest tests
 ```
@@ -107,18 +183,22 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [x] Data collection: annual reports, XBRL filings, public datasets
 - [x] PDF parsing: spread splitting, printed page numbers, row-preserving text
 - [x] Page labels for all ten reports
-- [ ] Statement table extraction
-- [ ] Page classifiers (logistic regression, MLP, DistilBERT)
-- [ ] Gold evaluation set and XBRL-derived training data
-- [ ] Qwen3.5-2B LoRA fine-tuning and evaluation
-- [ ] Validation rules, storage and hybrid retrieval
-- [ ] Financial analysis engine
+- [x] Page classifiers (logistic regression, MLP, DistilBERT)
+- [x] XBRL-derived training data and report-page evaluation sets
+- [x] Qwen3.5-2B LoRA fine-tuning and evaluation
+- [x] Validation rules, SQLite storage, hybrid retrieval
+- [x] End-to-end pipeline: PDF to stored, validated figures
+- [ ] Embedding fine-tuning for retrieval
+- [x] Financial analysis: ratios, DuPont, Altman Z'', Piotroski F, red flags, peer statistics
+- [ ] Valuation
 - [ ] Report generation and chat interface
-- [ ] FastAPI backend with job status tracking, web frontend, deployment
+- [x] FastAPI backend with job status tracking
+- [ ] Web frontend, deployment
 
 ## Documentation
 
 - [docs/DESIGN.md](docs/DESIGN.md) — architecture, design decisions and evaluation plan
+- [docs/RESULTS.md](docs/RESULTS.md) — results of every evaluated component
 
 ## Disclaimer
 

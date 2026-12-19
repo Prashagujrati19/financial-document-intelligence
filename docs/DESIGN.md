@@ -38,18 +38,92 @@ printed pages before parsing. Consolidated statements are used by default.
 
 ### Extracted metrics
 
-Revenue, EBITDA, PAT, total assets, total liabilities, equity, current assets, current liabilities,
-inventory, receivables, total debt, cash and equivalents, operating cash flow, capital expenditure,
-interest expense.
+The extraction model reads 23 figures, each for every period column of the statement:
+
+| Statement | Metrics |
+|---|---|
+| Profit and loss | revenue from operations, other income, total income, cost of materials consumed, employee benefit expense, finance costs, depreciation and amortisation, total expenses, profit before tax, tax expense, net profit |
+| Balance sheet | total assets, current assets, inventories, trade receivables, cash and cash equivalents, total equity, current and non-current borrowings, current liabilities, total liabilities |
+| Cash flow | net cash from operating activities, purchase of property, plant and equipment |
+
+Figures are copied as printed, in the statement's unit; the unit and period columns are part of the
+output. Derived figures (EBITDA, total debt, free cash flow) are computed in Python, never by the
+model.
+
+### Extraction training data
+
+NSE filings carry each quarterly result twice: an HTML statement and an XBRL instance. One example is
+built per statement table: the HTML table is the input and the XBRL facts, scaled to the unit the
+table is printed in, are the label. A label is kept only if its value is printed in the table, so
+every target can be read from the input (checked for all 33,564 labels on every build).
+
+The model is used on annual-report pages, which look different from NSE tables, and a first
+fine-tune trained on NSE tables alone scored below the base model on report pages. Reading its errors
+cell by cell gave two causes: it returned only one period column (report statements print the prior
+year beside the current one) and it read the note-number and page-reference columns that sit between
+a line item and its figures as the figure. The training data therefore has three layouts:
+
+| Layout | Built from | Share of training examples |
+|---|---|---|
+| NSE table, original unit | each filing | 24% |
+| Annual-report layout: no date rows, period headings ("Year ended 31st March, 2026", or just "2026"), note and page-reference columns, leader dots, report unit lines | each filing, re-rendered in two other units | 48% |
+| Annual-report layout with current and prior year side by side | two filings of one company for the same period a year apart, rows matched on their line-item label | 29% |
+
+Each layout keeps the rule that every label is printed in the input. Renderings are seeded per
+filing, so the dataset is identical on every build.
+
+Splits are by company, so no company, filing or table appears in two splits:
+
+| Split | Companies | Examples |
+|---|---|---|
+| Train | Asian Paints, Bajaj Auto, Bharti Airtel, HCLTech, Hindustan Unilever, Infosys, L&T, Nestlé India, Reliance, Sun Pharma, Tata Steel, TCS, UltraTech Cement | 1,620 |
+| Validation (checkpoint selection) | Wipro | 120 |
+| Test, NSE tables | ITC, NTPC, Titan | 240 (+342 in annual-report layout) |
+| Excluded from all of the above | M&M, Maruti, Tata Motors (TMPV, TMCV) | |
+
+The automobile companies are excluded because their annual reports are the report-page test sets
+and their year-end NSE filings carry the same full-year figures as those reports.
+
+Two sets are built from annual-report statement pages, labelled with the audited full-year XBRL
+figures and kept only where the figure appears on the page with the printed sign:
+
+* **Development set:** Mahindra & Mahindra and Maruti FY2025 and FY2026 (24 statements, 207
+  figures). The errors on these pages were read while the training layouts above were designed, so
+  scores on it are not an unbiased estimate.
+* **Report test set:** Tata Motors FY2025 and the FY2026 reports of the two companies formed by its
+  demerger (18 statements, 138 figures). Built after the final training data was fixed and used once,
+  for the final comparison.
+
+Results on all of these sets are in [RESULTS.md](RESULTS.md).
+
+Nine development-set cells are left out by a rule rather than by hand: where the page has a row named
+exactly like the metric that shows a different figure from the one filed in XBRL. M&M files "Income
+from operations" as revenue from operations while its statement also has a row called "Revenue from
+operations", and files profit before the share of associates as profit before tax. Neither figure is
+the one right answer for such a cell.
 
 ### Validation rules
 
-1. Total assets equal total liabilities plus equity (within rounding tolerance).
-2. Components do not exceed their totals.
-3. A figure for a given year agrees across reports; when a later report restates it, the restated
-   value is used and the change is recorded.
+Per period column:
 
-Figures failing a rule are flagged and excluded from analysis until resolved.
+1. Total assets equal total equity plus total liabilities (rounding tolerance 0.2% or two units).
+2. Components do not exceed totals (current assets within total assets, inventories within current
+   assets, employee cost within total expenses, and so on).
+3. Balance-sheet totals are not negative; total income equals revenue plus other income.
+
+Across columns:
+
+4. A year-to-date flow is at least the quarter it contains and at most twice the pro-rata amount.
+5. Large stable figures (revenue, total assets, equity) change by less than 5x between years.
+
+Across reports, a prior-year figure is compared with the same figure as first reported; a difference
+is recorded as a restatement and the later figure is used.
+
+Two candidate rules were dropped because they fail on correct statements: net profit equal to profit
+before tax less tax (the NSE format adds associates' profit and discontinued operations after tax),
+and materials cost within total expenses (a fall in inventories can make it exceed the total).
+
+Figures named in a failed check are excluded from analysis until resolved.
 
 ## 4. Models
 
@@ -78,7 +152,7 @@ output schema, numeric parsing, units and Indian number formatting.
 
 | Dataset | Content | Labels |
 |---|---|---|
-| NSE Integrated Filing (Financials) | 276 quarterly filings, 19 companies, Mar 2025 – Sep 2026, standalone and consolidated; each an HTML statement paired with its XBRL | HTML as model input, XBRL facts as exact labels |
+| NSE Integrated Filing (Financials) | 301 quarterly filings, 21 companies (19 listed below plus Tata Motors' two successors, TMPV and TMCV), Mar 2025 – Sep 2026, standalone and consolidated; each an HTML statement paired with its XBRL | HTML as model input, XBRL facts as exact labels |
 | FiNER-139 | 1.1M sentences, 139 XBRL entity types | Derived from XBRL |
 | TAT-QA | 16.5k questions over tables and text | Expert-annotated |
 | FinQA | 8.3k numerical reasoning questions | Expert-annotated |
@@ -91,7 +165,9 @@ NTPC, Titan, Bajaj Auto, Mahindra & Mahindra, Maruti Suzuki.
 
 | Dataset | Purpose |
 |---|---|
-| Gold set (hand-labelled, cross-checked against XBRL) | ~120 metric values and 50 questions with answer pages |
+| Report-page extraction sets (XBRL labels, checked against the page) | Development: M&M and Maruti, 207 figures; test: Tata Motors, 138 figures |
+| Page labels for all ten reports (rules, hand-checked) | Page classification; FY2026 reports are the test split |
+| Retrieval questions (82, hand-checked answer pages) | Retrieval evaluation |
 | IndFin-Bench | Questions on Indian filings (evaluation-only licence) |
 | FinanceBench (open subset) | Questions over full filings with evidence pages |
 | Fin-RATE | Cross-company and cross-year reasoning |
@@ -112,6 +188,24 @@ All analysis is deterministic Python.
 | Flags | Expense growth above revenue growth, CFO/PAT below 0.8, rising leverage, falling margins |
 | Peer statistics | Distribution of each ratio across the 19 XBRL companies; percentile rank, z-score, correlations |
 | Valuation | P/E and EV/EBITDA relative to peers |
+
+Definitions used throughout:
+
+| Measure | Definition |
+|---|---|
+| EBITDA | Profit before tax + finance costs + depreciation − other income |
+| EBIT | Profit before tax + finance costs |
+| Total debt | Current + non-current borrowings |
+| ROE, ROA | Net profit / average equity, average total assets (closing balance when the opening one is unknown) |
+| ROCE | EBIT / (total equity + total debt) |
+| Altman Z'' | 6.56·WC/TA + 3.26·other equity/TA + 6.72·EBIT/TA + 1.05·equity/liabilities (version for non-US and non-manufacturing firms); safe above 2.6, distress below 1.1 |
+| Piotroski F | Nine binary signals: ROA > 0, CFO > 0, ROA up, CFO > net profit, long-term leverage down, current ratio up, no new shares, gross margin up, asset turnover up |
+| Peer z-score | (x − median) / (1.4826 · MAD), robust to single extreme companies |
+
+The peer group's fundamentals come from the audited year-end XBRL filings (FY2025 and FY2026,
+standalone and consolidated), so peer statistics do not depend on extraction quality. M&M and Bajaj
+Auto consolidate lending subsidiaries, which raises their leverage and lowers cash conversion; the
+report notes this when it compares them with manufacturers that do not.
 
 ## 7. Evaluation
 
@@ -165,3 +259,5 @@ background jobs whose per-stage status is exposed through the API and shown in t
 | Reliance is a conglomerate | Used for training and peer statistics, not in the automobile peer comparison |
 | Default RAG evaluation libraries call hosted APIs | Metrics implemented locally with a local judge model |
 | Gold set is small | Report confidence intervals alongside point estimates |
+| The Ollama build used locally cannot load Unsloth's GGUF export (tensor names differ) or LoRA adapters | Merge the adapter locally and write the merged weights into the GGUF Ollama already serves for the base model, quantised to the same Q8_0; base and fine-tuned models then differ only by the fine-tune |
+| A fine-tune on NSE tables alone did not transfer to annual-report pages | Add annual-report layouts and two-year tables to the training data; keep a locked report test set (Tata Motors) built after the data was fixed |
