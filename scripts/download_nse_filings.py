@@ -9,6 +9,9 @@ Files are saved to data/raw/nse/<SYMBOL>/ and described in data/raw/nse/manifest
 Usage:
     python scripts/download_nse_filings.py                 # default company list
     python scripts/download_nse_filings.py --symbols TCS INFY
+
+Manifest rows of companies not named in the run are kept, so companies can be added
+without downloading the others again.
 """
 from __future__ import annotations
 
@@ -146,7 +149,10 @@ def main(argv: list[str] | None = None) -> int:
         all_rows.extend(rows)
         time.sleep(REQUEST_GAP_S)
 
-    all_rows.sort(key=lambda r: (r["symbol"], r["period_end"], r["statement"], r["seq_id"]))
+    if MANIFEST.exists():
+        with MANIFEST.open(encoding="utf-8") as fh:
+            all_rows += [r for r in csv.DictReader(fh) if r["symbol"] not in args.symbols]
+    all_rows.sort(key=lambda r: (r["symbol"], r["period_end"], r["statement"], int(r["seq_id"])))
     with MANIFEST.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=FIELDS)
         writer.writeheader()

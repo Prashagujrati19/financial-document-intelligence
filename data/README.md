@@ -11,13 +11,15 @@ data/
 │   └── nse/              NSE quarterly results: XBRL + HTML statement per filing, one folder per company
 │       └── manifest.csv  one row per filing (period, statement type, files, status)
 ├── external/             public datasets
-├── labels/
-│   └── page_labels.csv   page type of every printed page of the ten reports (versioned)
+├── labels/               versioned in this repository
+│   ├── page_labels.csv              page type of every printed page of the ten reports
+│   ├── extraction_gold.jsonl        audited figures for 24 statements, with their pages
+│   └── retrieval_questions.jsonl    82 questions with the pages that answer them
 ├── gold/                 hand-labelled evaluation set
 └── processed/            parsed pages, tables and training files (generated)
 ```
 
-## Page labels
+## Labels
 
 `labels/page_labels.csv` gives one of `balance_sheet`, `profit_loss`, `cash_flow`, `notes` or
 `other` for each of the 5,184 printed pages of the ten reports. It is produced by
@@ -33,6 +35,18 @@ hand: every statement page, and random samples of notes and other pages.
 | other | 3,578 |
 
 The statement of changes in equity, auditor's reports, Form AOC-1 and AGM notices are `other`.
+
+`labels/extraction_gold.jsonl` holds the extraction test set built by
+[`scripts/build_extraction_gold.py`](../scripts/build_extraction_gold.py): the statement pages of the
+Mahindra & Mahindra and Maruti Suzuki FY2025 and FY2026 reports, labelled with the audited figures
+those companies filed in XBRL. A figure is included only if it appears verbatim on the page at the
+report's printed unit (216 values). Only page references and figures are stored.
+
+`labels/retrieval_questions.jsonl`, from
+[`scripts/build_retrieval_questions.py`](../scripts/build_retrieval_questions.py), has 82 questions
+over eight reports: 34 on narrative disclosures (dividend, employees, CSR obligation, contingent
+liabilities, credit rating), whose answer pages were found by text search and checked by hand, and 48
+on the financial statements, answered by the labelled statement pages.
 
 ## Training data
 
