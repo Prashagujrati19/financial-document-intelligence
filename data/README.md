@@ -1,0 +1,61 @@
+# Data
+
+Datasets are not stored in this repository. This page lists every source, where it is placed
+locally, and its licence. Check each licence before reuse; some datasets are restricted to
+non-commercial or evaluation-only use.
+
+```
+data/
+├── raw/
+│   ├── annual_reports/   company annual reports (PDF)
+│   └── xbrl/             NSE Integrated Filing XBRL, one folder per company
+├── external/             public datasets
+├── gold/                 hand-labelled evaluation set
+└── processed/            parsed pages, tables and training files (generated)
+```
+
+## Training data
+
+| Dataset | Content | Local path | Source | Licence |
+|---|---|---|---|---|
+| NSE Integrated Filing XBRL | Quarterly results of 19 listed companies, Mar 2025 – Sep 2026, standalone and consolidated (276 filings) | `raw/xbrl/` | [NSE – Integrated Filing (Financials)](https://www.nseindia.com/companies-listing/corporate-integrated-filing?integratedType=integratedfilingfinancials) | Public regulatory filings |
+| FiNER-139 | 1.1M sentences annotated with 139 XBRL entity types | `external/finer139/` | [huggingface.co/datasets/nlpaueb/finer-139](https://huggingface.co/datasets/nlpaueb/finer-139) | CC BY-SA 4.0 |
+| TAT-QA | 16.5k questions over hybrid table and text contexts from financial reports | `external/tatqa/` | [github.com/NExTplusplus/TAT-QA](https://github.com/NExTplusplus/TAT-QA) | CC BY 4.0 |
+| FinQA | 8.3k numerical reasoning questions over earnings reports | `external/finqa/` | [github.com/czyssrs/FinQA](https://github.com/czyssrs/FinQA) | MIT |
+
+The XBRL filings are listed in [`raw/xbrl/xbrl_index.txt`](raw/xbrl/xbrl_index.txt) and downloaded with
+[`scripts/download_xbrl.sh`](../scripts/download_xbrl.sh).
+
+## Evaluation data
+
+These datasets are used for evaluation only and are never part of training.
+
+| Dataset | Content | Local path | Source | Licence |
+|---|---|---|---|---|
+| IndFin-Bench | 100 curated questions on Indian company filings, FY23–FY26 | `external/indfin_bench/` | [huggingface.co/datasets/cofacto/IndFin-Bench](https://huggingface.co/datasets/cofacto/IndFin-Bench) | CC BY-NC 4.0 (evaluation only) |
+| FinanceBench (open subset) | 150 questions over US filings with evidence pages | `external/financebench/` | [github.com/patronus-ai/financebench](https://github.com/patronus-ai/financebench) | CC BY-NC 4.0 |
+| Fin-RATE | Cross-company and cross-year questions over SEC filings | `external/fin_rate/` | [huggingface.co/datasets/GGLabYale/Fin-RATE](https://huggingface.co/datasets/GGLabYale/Fin-RATE) | MIT |
+| Gold set | Hand-labelled statement figures and questions with answer pages, cross-checked against XBRL | `gold/` | Created for this project | — |
+
+## Annual reports
+
+| Company | Year | File | Source |
+|---|---|---|---|
+| Mahindra & Mahindra | FY2024 | `MM_FY2024.pdf` | [mahindra.com](https://www.mahindra.com/sites/default/files/2024-06/MM-Annual-Report-2023-24.pdf) |
+| Mahindra & Mahindra | FY2025 | `MM_FY2025.pdf` | [mahindra.com](https://www.mahindra.com/sites/default/files/2025-06/MMAnnualReportFY2025.pdf) |
+| Mahindra & Mahindra | FY2026 | `MM_FY2026.pdf` | [mahindra.com](https://www.mahindra.com/sites/default/files/annual-report-FY26/MM-Annual-Report-2025-26.pdf) |
+| Maruti Suzuki | FY2024 | `MSIL_FY2024.pdf` | [marutisuzuki.com](https://www.marutisuzuki.com/content/dam/arena-eds/corporate/pdf/company-reports/2023-2024/MSIL_IR_2023-24_HR.pdf) |
+| Maruti Suzuki | FY2025 | `MSIL_FY2025.pdf` | [marutisuzuki.com](https://www.marutisuzuki.com/content/dam/arena-eds/corporate/pdf/company-reports/2024-2025/MSIL_IR_2024_25_HR.pdf) |
+| Maruti Suzuki | FY2026 | `MSIL_FY2026.pdf` | [marutisuzuki.com](https://www.marutisuzuki.com/content/dam/arena-eds/corporate/pdf/company-reports/2025-2026/MSIL_IR_2025-26_HR_updated.pdf) |
+| Tata Motors | FY2024 | `TML_FY2024.pdf` | [tatamotors.com](https://www.tatamotors.com/wp-content/uploads/2024/05/tata-motor-IAR-2023-24.pdf) |
+| Tata Motors | FY2025 | `TML_FY2025.pdf` | [tatamotors.com](https://www.tatamotors.com/wp-content/uploads/2024/05/tata-motor-IAR-2024-25.pdf) |
+| Tata Motors Passenger Vehicles | FY2026 | `TMPV_FY2026_demerger_ref.pdf` | [NSE archives](https://nsearchives.nseindia.com/annual_reports/AR_29395_TMPV_2025_2026_A_21445169_15062026215933.pdf) |
+| Tata Motors (commercial vehicles) | FY2026 | `TMCV_FY2026_demerger_ref.pdf` | [cv.tatamotors.com](https://cv.tatamotors.com/assets/cv/files/AnnualReportFY26.pdf) |
+
+Annual reports are files under `raw/annual_reports/<company>/`. Tata Motors demerged in 2025; the two
+FY2026 reports are used only to describe the demerger.
+
+## Market data
+
+Share prices for valuation are fetched at runtime with [yfinance](https://github.com/ranaroussi/yfinance)
+using NSE tickers (for example `M&M.NS`, `MARUTI.NS`).
