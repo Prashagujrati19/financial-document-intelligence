@@ -10,6 +10,7 @@ data/raw/nse/*/
 data/external/
 data/processed/
 data/gold/
+data/uploads/
 
 # Model weights and indexes
 *.gguf

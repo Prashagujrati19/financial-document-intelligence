@@ -31,6 +31,9 @@ matplotlib
 seaborn
 jinja2
 # --- App & LLM runtime ---
+fastapi
+uvicorn
+python-multipart
 streamlit
 ollama
 # --- Utilities ---

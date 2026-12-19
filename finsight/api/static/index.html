@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinSight</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>FinSight</h1>
+  <p>Figures read from annual reports, each linked to the page it was taken from.</p>
+</header>
+
+<main>
+  <section id="upload-section">
+    <h2>Process a report</h2>
+    <form id="upload">
+      <label>Annual report (PDF) <input type="file" name="file" accept="application/pdf" required></label>
+      <label>Document ID <input name="doc_id" placeholder="MSIL_FY2026" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}" required></label>
+      <label>Company <input name="company" placeholder="Maruti Suzuki India" required></label>
+      <label>Fiscal year <input name="fiscal_year" type="number" min="1990" max="2100" value="2026" required></label>
+      <button type="submit">Upload</button>
+    </form>
+    <div id="job" hidden>
+      <div class="job-line"><span id="job-stage"></span><span id="job-message"></span></div>
+      <progress id="job-progress" max="1" value="0"></progress>
+    </div>
+  </section>
+
+  <section>
+    <h2>Reports</h2>
+    <table id="documents">
+      <thead><tr><th>Document</th><th>Company</th><th>Fiscal year</th><th class="num">Pages</th><th>Processed</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="no-documents" class="muted" hidden>No reports processed yet.</p>
+  </section>
+
+  <section id="detail" hidden>
+    <h2 id="detail-title"></h2>
+    <p id="detail-summary" class="muted"></p>
+    <label class="inline"><input type="checkbox" id="show-flagged"> Show figures that failed a validation check</label>
+    <div id="statements"></div>
+    <h3>Validation issues</h3>
+    <ul id="issues"></ul>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

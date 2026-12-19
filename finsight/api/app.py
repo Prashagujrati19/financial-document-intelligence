@@ -1,0 +1,198 @@
+"""HTTP API over the processing pipeline and the report database.
+
+    uvicorn finsight.api.app:app            # serves data/finsight.db
+
+Uploaded reports are processed as background jobs, one at a time, because the
+page classifier and the extractor each hold a model in memory. A job's status,
+current stage and progress are kept in the jobs table, so a client polls
+GET /api/jobs/{job_id} while the report is processed.
+
+Models are loaded on the first job, not at start-up, so the read endpoints are
+available immediately and the API starts without a GPU or Ollama.
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Callable
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from finsight.config import DATA
+from finsight.extraction.nse import METRICS
+from finsight.pipeline import Classifier, Extractor, run
+from finsight.storage.db import Store
+
+DOC_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+STATIC = Path(__file__).parent / "static"
+ORDER = {m: i for i, m in enumerate(METRICS)}
+
+
+def _default_classifier() -> Classifier:
+    from finsight.classify.inference import PageClassifier
+    return PageClassifier()
+
+
+def _default_extractor() -> Extractor:
+    from finsight.pipeline import OllamaExtractor
+    return OllamaExtractor()
+
+
+class Worker:
+    """Runs processing jobs one after another on a single background thread."""
+
+    def __init__(self, db_path: Path, classifier: Callable[[], Classifier],
+                 extractor: Callable[[], Extractor]):
+        self.db_path = db_path
+        self._make_classifier, self._make_extractor = classifier, extractor
+        self._models: tuple[Classifier, Extractor] | None = None
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="finsight-job")
+        self._lock = threading.Lock()
+
+    def models(self) -> tuple[Classifier, Extractor]:
+        with self._lock:
+            if self._models is None:
+                self._models = (self._make_classifier(), self._make_extractor())
+            return self._models
+
+    def submit(self, job_id: str, pdf: Path, doc_id: str, company: str, fiscal_year: int):
+        return self._pool.submit(self._process, job_id, pdf, doc_id, company, fiscal_year)
+
+    def _process(self, job_id: str, pdf: Path, doc_id: str, company: str, fiscal_year: int) -> None:
+        # a connection of its own: sqlite connections should not be shared across threads
+        store = Store(self.db_path)
+        try:
+            store.update_job(job_id, status="running", stage="load", message="loading models")
+            classifier, extractor = self.models()
+
+            def progress(stage: str, fraction: float, message: str) -> None:
+                store.update_job(job_id, stage=stage, progress=round(fraction, 3), message=message)
+
+            result = run(pdf, doc_id, company, fiscal_year, store, classifier, extractor, progress=progress)
+            store.update_job(job_id, status="done", stage="store", progress=1.0,
+                             message=f"{result.pages} pages, {len(result.statements)} statements")
+        except Exception as exc:  # reported through the job, not raised into the pool
+            store.update_job(job_id, status="failed", message=f"{type(exc).__name__}: {exc}")
+        finally:
+            store.close()
+
+    def shutdown(self) -> None:
+        self._pool.shutdown(wait=False, cancel_futures=True)
+
+
+def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | str = DATA / "uploads",
+               classifier: Callable[[], Classifier] = _default_classifier,
+               extractor: Callable[[], Extractor] = _default_extractor) -> FastAPI:
+    db_path, upload_dir = Path(db_path), Path(upload_dir)
+    # Request handlers are all `async def`, so they run one at a time on the event
+    # loop and can share this connection; the job thread opens its own.
+    store = Store(db_path)
+    worker = Worker(db_path, classifier, extractor)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        worker.shutdown()
+        store.close()
+
+    app = FastAPI(title="FinSight", version="0.1.0", lifespan=lifespan,
+                  description="Figures extracted from annual reports, with the pages they were read from.")
+    app.state.store, app.state.worker = store, worker
+
+    def _document(doc_id: str) -> dict:
+        doc = store.document(doc_id)
+        if doc is None:
+            raise HTTPException(404, f"no document {doc_id!r}")
+        return doc
+
+    @app.get("/api/health")
+    async def health() -> dict:
+        return {"status": "ok", "documents": len(store.documents())}
+
+    @app.get("/api/documents")
+    async def documents() -> list[dict]:
+        return store.documents()
+
+    @app.get("/api/documents/{doc_id}")
+    async def document(doc_id: str) -> dict:
+        doc = _document(doc_id)
+        pages = store.pages(doc_id)
+        counts: dict[str, int] = {}
+        for p in pages:
+            counts[p["label"]] = counts.get(p["label"], 0) + 1
+        return doc | {"page_labels": counts, "statements": store.statements(doc_id)}
+
+    @app.get("/api/documents/{doc_id}/pages")
+    async def pages(doc_id: str) -> list[dict]:
+        _document(doc_id)
+        return store.pages(doc_id)
+
+    @app.get("/api/documents/{doc_id}/facts")
+    async def facts(doc_id: str, include_flagged: bool = False, metric: str | None = None) -> list[dict]:
+        _document(doc_id)
+        rows = [r for r in store.facts(doc_id, include_flagged=include_flagged)
+                if metric is None or r["metric"] == metric]
+        # line items in the order they appear in a statement, not alphabetically
+        rows.sort(key=lambda r: (r["statement_id"], ORDER.get(r["metric"], len(ORDER)), r["metric"], r["column_index"]))
+        return rows
+
+    @app.get("/api/documents/{doc_id}/issues")
+    async def issues(doc_id: str) -> list[dict]:
+        _document(doc_id)
+        return store.issues(doc_id)
+
+    @app.get("/api/documents/{doc_id}/pdf")
+    async def source_pdf(doc_id: str) -> FileResponse:
+        path = _document(doc_id).get("source_path")
+        if not path or not Path(path).is_file():
+            raise HTTPException(404, "source PDF not available")
+        return FileResponse(path, media_type="application/pdf")
+
+    @app.post("/api/reports", status_code=202)
+    async def upload_report(file: UploadFile = File(...), doc_id: str = Form(...), company: str = Form(...),
+                            fiscal_year: int = Form(...)) -> dict:
+        if not DOC_ID.match(doc_id):
+            raise HTTPException(422, "doc_id may contain letters, digits, '_', '.' and '-' (at most 64)")
+        if not 1990 <= fiscal_year <= 2100:
+            raise HTTPException(422, "fiscal_year out of range")
+        data = await file.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, f"file larger than {MAX_UPLOAD_BYTES // 2**20} MB")
+        if not data.startswith(b"%PDF"):
+            raise HTTPException(415, "not a PDF file")
+
+        job_id = uuid.uuid4().hex
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        pdf = upload_dir / f"{job_id}.pdf"
+        pdf.write_bytes(data)
+        store.create_job(job_id, doc_id)
+        worker.submit(job_id, pdf, doc_id, company.strip(), fiscal_year)
+        return {"job_id": job_id, "doc_id": doc_id, "status": "queued"}
+
+    @app.get("/api/jobs/{job_id}")
+    async def job(job_id: str) -> dict:
+        row = store.job(job_id)
+        if row is None:
+            raise HTTPException(404, f"no job {job_id!r}")
+        return row
+
+    # the web page, mounted last so it cannot shadow an API route
+    app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
+    return app
+
+
+def __getattr__(name: str):
+    # `uvicorn finsight.api.app:app` builds the app on first access, so importing
+    # this module (as the tests do) opens no database
+    if name == "app":
+        globals()["app"] = create_app()
+        return globals()["app"]
+    raise AttributeError(name)
