@@ -113,3 +113,15 @@ def run(pdf_path: Path | str, doc_id: str, company: str, fiscal_year: int, store
     report("store", 1.0, f"{len(blocks)} statements stored")
     result.seconds = timings
     return result
+
+
+def revalidate(store: Store, doc_id: str) -> int:
+    """Run the current validation rules again on a stored document's model outputs,
+    without extracting again. Returns the number of issues found."""
+    found = 0
+    for row in store.raw_statements(doc_id):
+        pred = normalise_prediction(parse_output(row["raw_output"] or ""))
+        issues = check_statement(row["statement"], pred["columns"], pred["values"]) if pred else []
+        store.set_issues(row["id"], issues)
+        found += len(issues)
+    return found

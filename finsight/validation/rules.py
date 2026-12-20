@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 REL_TOL = 0.002   # 0.2% of the larger side
 ABS_TOL = 2.0     # two units of the printed figure
+EXTRA_INCOME = 0.03  # total income may exceed revenue + other income by this share
 
 
 @dataclass
@@ -33,14 +34,32 @@ def _get(values: dict, metric: str):
 def check_balance_sheet(v: dict) -> list[Issue]:
     issues = []
     ta, eq, tl = _get(v, "total_assets"), _get(v, "total_equity"), _get(v, "total_liabilities")
+    cl = _get(v, "current_liabilities")
+    liabilities_misread = False
     if None not in (ta, eq, tl) and not _close(ta, eq + tl):
-        issues.append(Issue("assets_equal_equity_plus_liabilities", ("total_assets", "total_equity", "total_liabilities"),
-                            f"total assets {ta:,.2f} differ from equity + liabilities {eq + tl:,.2f}"))
+        # Most Indian balance sheets print no "Total liabilities" line. The model then
+        # returns a neighbouring total in its place; when it is recognisably one of
+        # these, only total liabilities is held back.
+        if _close(tl, ta):
+            liabilities_misread = True
+            issues.append(Issue("assets_equal_equity_plus_liabilities", ("total_liabilities",),
+                                f"total liabilities {tl:,.2f} equal total assets: read from the "
+                                f"total equity and liabilities line"))
+        elif cl is not None and _close(ta, eq + tl + cl):
+            liabilities_misread = True
+            issues.append(Issue("assets_equal_equity_plus_liabilities", ("total_liabilities",),
+                                f"total liabilities {tl:,.2f} plus current liabilities {cl:,.2f} make up "
+                                f"assets less equity: read from the non-current liabilities subtotal"))
+        else:
+            issues.append(Issue("assets_equal_equity_plus_liabilities", ("total_assets", "total_equity", "total_liabilities"),
+                                f"total assets {ta:,.2f} differ from equity + liabilities {eq + tl:,.2f}"))
     parts = [("current_assets", "total_assets"), ("inventories", "current_assets"),
              ("trade_receivables", "current_assets"), ("cash_and_cash_equivalents", "current_assets"),
              ("current_liabilities", "total_liabilities"), ("borrowings_current", "current_liabilities"),
              ("borrowings_non_current", "total_liabilities")]
     for part, total in parts:
+        if liabilities_misread and total == "total_liabilities":
+            continue  # already held back; comparing parts with it would blame correct figures
         p, t = _get(v, part), _get(v, total)
         if None not in (p, t) and p > t + ABS_TOL:
             issues.append(Issue("component_not_above_total", (part, total), f"{part} {p:,.2f} exceeds {total} {t:,.2f}"))
@@ -55,7 +74,10 @@ def check_balance_sheet(v: dict) -> list[Issue]:
 def check_profit_loss(v: dict) -> list[Issue]:
     issues = []
     rev, oi, ti = _get(v, "revenue_from_operations"), _get(v, "other_income"), _get(v, "total_income")
-    if None not in (rev, oi, ti) and not _close(ti, rev + oi):
+    # Total income is revenue plus other income, but some statements print a further
+    # income line between them (M&M: income from investments in subsidiaries), so
+    # total income may exceed the sum by up to EXTRA_INCOME; it may never fall short.
+    if None not in (rev, oi, ti) and not _close(ti, rev + oi) and not (rev + oi < ti <= (rev + oi) * (1 + EXTRA_INCOME)):
         issues.append(Issue("total_income_is_sum", ("total_income", "revenue_from_operations", "other_income"),
                             f"total income {ti:,.2f} differs from revenue + other income {rev + oi:,.2f}"))
     # Net profit is not checked against PBT - tax: the NSE format adds the share of

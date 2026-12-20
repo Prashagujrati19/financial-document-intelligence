@@ -134,6 +134,21 @@ class Store:
                                   [(sid, i.rule, json.dumps(list(i.metrics)), i.message) for i in issues])
         return sid
 
+    def raw_statements(self, doc_id: str) -> list[dict]:
+        sql = "SELECT id, statement, raw_output FROM statements WHERE doc_id = ? ORDER BY id"
+        return [dict(r) for r in self.conn.execute(sql, (doc_id,))]
+
+    def set_issues(self, statement_id: int, issues: list) -> None:
+        """Replace a statement's validation issues and the flags on its figures."""
+        flagged = sorted({m for issue in issues for m in issue.metrics})
+        with self.conn:
+            self.conn.execute("DELETE FROM issues WHERE statement_id = ?", (statement_id,))
+            self.conn.executemany("INSERT INTO issues VALUES (?, ?, ?, ?)",
+                                  [(statement_id, i.rule, json.dumps(list(i.metrics)), i.message) for i in issues])
+            self.conn.execute("UPDATE facts SET flagged = 0 WHERE statement_id = ?", (statement_id,))
+            self.conn.executemany("UPDATE facts SET flagged = 1 WHERE statement_id = ? AND metric = ?",
+                                  [(statement_id, m) for m in flagged])
+
     def facts(self, doc_id: str, include_flagged: bool = False) -> list[dict]:
         """Every stored figure of a document, with the pages of the statement it was read from."""
         sql = ("SELECT s.id AS statement_id, s.statement, s.scope, s.unit, s.page_nos, f.metric, f.column_index, f.period_end, "

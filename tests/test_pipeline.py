@@ -3,7 +3,7 @@ import json
 import pymupdf
 
 from finsight.extraction.blocks import statement_blocks
-from finsight.pipeline import normalise_prediction, run
+from finsight.pipeline import normalise_prediction, revalidate, run
 from finsight.storage.db import Store
 
 PAGES = [
@@ -108,3 +108,18 @@ def test_job_status_updates():
         pass
     else:
         raise AssertionError("unknown fields must be rejected")
+
+
+def test_revalidate_reapplies_rules_to_stored_outputs(tmp_path):
+    pdf = tmp_path / "report.pdf"
+    _pdf(pdf)
+    store = Store(":memory:")
+    run(pdf, "TEST_FY2026", "Test Ltd", 2026, store, fake_classifier, FakeExtractor())
+    before = store.issues("TEST_FY2026")
+    # wipe the stored issues, as if the document had been processed with no rules
+    for row in store.raw_statements("TEST_FY2026"):
+        store.set_issues(row["id"], [])
+    assert store.issues("TEST_FY2026") == [] and all(not f["flagged"] for f in store.facts("TEST_FY2026", True))
+    assert revalidate(store, "TEST_FY2026") == len(before)
+    assert store.issues("TEST_FY2026") == before
+    assert {f["metric"] for f in store.facts("TEST_FY2026", True) if f["flagged"]} >= {"total_assets"}

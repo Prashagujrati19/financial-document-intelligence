@@ -44,3 +44,27 @@ def test_implausible_yearly_change():
 def test_restatement():
     assert check_restatement("total_assets", 1000.0, 1000.5) is None
     assert check_restatement("total_assets", 1000.0, 1040.0).rule == "restated"
+
+
+def test_total_income_allows_an_extra_income_line_but_not_a_shortfall():
+    # M&M prints income from investments in subsidiaries between revenue and other income
+    ok = {"revenue_from_operations": 116483.68, "other_income": 1711.87, "total_income": 120336.40}
+    assert check("profit_loss", ok) == []
+    short = dict(ok, total_income=110000.0)
+    assert [i.rule for i in check("profit_loss", short)] == ["total_income_is_sum"]
+    far_above = dict(ok, total_income=140000.0)
+    assert [i.rule for i in check("profit_loss", far_above)] == ["total_income_is_sum"]
+
+
+def test_liabilities_read_from_the_equity_and_liabilities_total_flags_only_liabilities():
+    v = {"total_assets": 99648.91, "total_equity": 61585.10, "total_liabilities": 99648.91}
+    issues = check("balance_sheet", v)
+    assert len(issues) == 1 and issues[0].metrics == ("total_liabilities",)
+
+
+def test_liabilities_read_from_the_non_current_subtotal_flags_only_liabilities():
+    # Tata Motors FY2025 consolidated: no "Total liabilities" line on the page
+    v = {"total_assets": 378642.0, "total_equity": 122754.0, "total_liabilities": 89204.0,
+         "current_liabilities": 166684.0}
+    issues = check("balance_sheet", v)
+    assert [i.metrics for i in issues] == [("total_liabilities",)]
