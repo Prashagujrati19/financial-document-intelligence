@@ -376,34 +376,51 @@ total assets and equity fail the balance identity together with total liabilitie
 ## 6. Company report
 
 `scripts/make_report.py` (and the "Download PDF report" button in the web page, through
-`GET /api/report`) turns the stored figures for one company into a PDF of three pages:
+`GET /api/report`) turns the stored figures for one company into a PDF of about 13 pages, with
+17 charts and 17 tables:
 
-* a summary paragraph and four headline figures;
-* charts of revenue and net profit by year, and of margins and returns;
-* the key figures, each year with the printed page numbers of the annual report it was read from;
-  figures taken from the prior-year column of the following year's report are marked;
-* sixteen ratios (margins, returns, leverage, liquidity, cash conversion, Piotroski F-score), red
-  flags, and a table of the figures held back by validation with the check each one failed.
+| Section | Contents |
+|---|---|
+| Front page | Summary paragraph, six headline figures, a scorecard of 15 measures against the previous year and the other companies |
+| 1. Growth | Revenue and net profit by year; year-on-year growth and compound growth of nine lines; every figure's change on the previous year |
+| 2. Profitability and cost structure | Bridge from revenue to net profit; costs as a share of expenses and of revenue; EBITDA, EBIT, PBT and net margins; effective tax rate, dependence on other income, operating leverage |
+| 3. Returns and DuPont | ROE, ROCE, ROA; three- and five-step DuPont; how much of each year's change in ROE came from margin, asset turnover and leverage |
+| 4. Balance sheet and working capital | Composition of assets and of funding; common-size balance sheet; receivable and inventory days, net working capital, turnover |
+| 5. Liquidity and solvency | Current, quick and cash ratios; borrowings, cash and net debt; debt to equity, net debt to EBITDA, interest coverage |
+| 6. Cash flow and earnings quality | Profit against operating cash, capital expenditure and free cash flow; cash conversion, capex against depreciation, accruals ratio |
+| 7. Scores | Piotroski F-score test by test |
+| 8. Parent and group | Standalone against consolidated figures: the parent's share of group revenue, profit and assets |
+| 9. Peers | Rank among the five companies on 17 measures, each company in its latest year with revenue |
+| 10. Red flags and watch list | Rule-based conditions, by year |
+| Appendices | Every figure with the printed page it was read from; figures held back by validation; definitions; method |
 
-Everything except the summary is computed in Python from the validated figures. The summary is
-written by the base Qwen3.5-2B from a list of the same figures, then checked sentence by sentence;
-a sentence is removed if it:
+Every measure, chart and commentary sentence is computed in Python from the validated figures.
+Where the latest year's revenue was held back by validation (Maruti FY2026), the scorecard and the
+peer comparison use the latest year with revenue and say so. Tax printed in brackets under profit
+before tax (M&M) is read as an expense unless it is a real credit, which is told apart by whether
+profit before tax less the tax or plus it comes closer to net profit. Altman Z'' is not computed,
+as it needs retained earnings, which is not among the 23 extracted line items.
+
+The summary on the front page is the only text written by a model: the base Qwen3.5-2B, from a
+list of the figures. It is checked sentence by sentence, and a sentence is removed if it:
 
 * contains a number that is not in the list;
 * describes a change in the wrong direction ("expanded from 20.2% to 19.5%"), or as good when it
-  is bad ("debt to equity improved" for a rise);
-* calls a figure that moved by more than 5% stable;
+  is bad ("debt to equity improved" for a rise), in the clause that mentions the figure;
+* calls its figures better (or worse) when every figure it mentions moved the other way;
+* calls a figure that moved by more than 5% stable, or one that moved by more than 15% slight;
 * presents the previous year's value as a threshold.
 
 If fewer than three sentences remain, a summary built from the figures alone is used instead.
 
 On the five companies, the first version of the check (numbers, and the direction of revenue
 and profit growth only) passed every sentence. Reading the summaries found three that described a
-ratio's change in the wrong direction and one that called the previous year's interest coverage a
-threshold. The current check removed 0–2 sentences per summary, and none of the remaining
-sentences states a change in the wrong direction. Some wording is still loose ("interest coverage
-remained robust"). With the model already loaded, a report takes about 7 s, almost all of it the
-summary.
+ratio's change in the wrong direction, one that called the previous year's interest coverage a
+threshold, one that called two worsening ratios "slight improvements or stability", and one that
+called a halving of debt to equity "improved slightly". The current check removes 0–3 sentences per
+summary, and none of the remaining sentences states a change in the wrong direction. Some wording
+is still loose ("the Piotroski F-score remained solid at 5", up from 4). A report takes about 4 s
+to build, or about 12 s with the model summary.
 
 ## 7. Reproducing these numbers
 

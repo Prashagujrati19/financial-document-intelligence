@@ -169,7 +169,8 @@ python scripts/process_report.py --pdf <report.pdf> --doc-id MSIL_FY2026 --compa
 # or all ten reports; --revalidate re-runs the checks on stored output without the model
 python scripts/process_report.py --all
 
-# PDF report per company: charts, figures with page references, ratios, red flags, summary
+# PDF report per company (about 13 pages): growth, margins and costs, DuPont, working capital,
+# solvency, cash quality, Piotroski, standalone vs consolidated, peers, red flags, page references
 python scripts/make_report.py --company "Maruti Suzuki"     # or --all; --no-model for a template summary
 
 # API and web page (http://127.0.0.1:8000): companies, comparison, uploads, report download
@@ -198,7 +199,7 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [ ] Embedding fine-tuning for retrieval
 - [x] Financial analysis: ratios, DuPont, Altman Z'', Piotroski F, red flags, peer statistics
 - [ ] Valuation
-- [x] PDF company report: charts, figures with page references, ratios, checked summary
+- [x] PDF company report: 17 charts, DuPont, working capital, solvency, cash quality, peers, checked summary
 - [ ] Chat interface
 - [x] FastAPI backend with job status tracking
 - [x] Web frontend: company view, comparison, uploads
