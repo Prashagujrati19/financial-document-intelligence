@@ -188,11 +188,16 @@ python scripts/process_report.py --all
 # Amounts are in the company's own currency: INR crore for Indian reports, millions otherwise
 python scripts/make_report.py --company "Maruti Suzuki"     # or --all; --no-model for a template summary
 
+# share prices (Yahoo Finance) and multiples against sector peers -> results/analysis/valuation.csv;
+# the PDF report and the web page read the saved prices
+python scripts/value_companies.py --refresh
+
 # API and web page (http://127.0.0.1:8000): companies, comparison, uploads, report download
 uvicorn finsight.api.app:app
 #   POST /api/reports (multipart: file, doc_id, company, fiscal_year) -> job_id
 #   GET  /api/jobs/{job_id}, /api/documents, /api/documents/{doc_id}/facts | /issues | /pages | /pdf
 #   GET  /api/analysis?scope=consolidated, /api/report?company=...&scope=consolidated (PDF)
+#   GET  /api/valuation?company=...
 
 # tests
 .venv/Scripts/python.exe -m pytest tests
@@ -214,7 +219,7 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [x] End-to-end pipeline: PDF to stored, validated figures
 - [ ] Embedding fine-tuning for retrieval
 - [x] Financial analysis: ratios, DuPont, Altman Z'', Piotroski F, red flags, peer statistics
-- [ ] Valuation
+- [x] Valuation: P/E, P/B, EV/EBITDA, EV/revenue and FCF yield against sector peers
 - [x] PDF company report: 17 charts, DuPont, working capital, solvency, cash quality, peers, checked summary
 - [ ] Chat interface
 - [x] FastAPI backend with job status tracking

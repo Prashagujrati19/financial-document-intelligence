@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from finsight.analysis.reports import Source, Year, analyse
+from finsight.analysis.valuation import Relative, Valuation, compare, latest_years, load_quotes, value_all
 from finsight.report.money import Money, for_currency
 from finsight.storage.db import Store
 
@@ -35,6 +36,9 @@ class CompanyReport:
     held_back: list[HeldBack] = field(default_factory=list)
     other_scope: list[Year] = field(default_factory=list)   # the same company, the other scope
     peers: list[Year] = field(default_factory=list)         # latest year of every other company
+    valuation: Valuation | None = None                      # price multiples, consolidated only
+    relative: Relative | None = None                        # the same against sector peers
+    peer_values: list[Valuation] = field(default_factory=list)
 
     @property
     def other_scope_name(self) -> str:
@@ -110,5 +114,21 @@ def gather(store: Store, company: str, scope: str = "consolidated") -> CompanyRe
             if issue["scope"] == scope:
                 held.append(HeldBack(doc_id, STATEMENT_NAMES.get(issue["statement"], issue["statement"]),
                                      issue["metrics"], issue["message"]))
-    return CompanyReport(company, scope, sorted(years, key=lambda y: y.fiscal_year), printed, docs, held,
-                         other_years, sorted(latest.values(), key=lambda y: y.company))
+    rep = CompanyReport(company, scope, sorted(years, key=lambda y: y.fiscal_year), printed, docs, held,
+                        other_years, sorted(latest.values(), key=lambda y: y.company))
+    if scope == "consolidated":
+        _add_valuation(rep, store)
+    return rep
+
+
+def _add_valuation(rep: CompanyReport, store: Store) -> None:
+    """Multiples from the saved share prices (scripts/value_companies.py); none without a price."""
+    quotes = load_quotes()
+    if not quotes:
+        return
+    latest = latest_years(store)
+    vals = value_all(latest, quotes)
+    rep.valuation = vals.get(rep.company)
+    rep.relative = compare(rep.company, latest, vals)
+    if rep.relative:
+        rep.peer_values = [vals[p] for p in rep.relative.peers]

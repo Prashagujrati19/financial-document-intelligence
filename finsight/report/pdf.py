@@ -3,12 +3,13 @@
     pdf_bytes = render(gather(store, "Maruti Suzuki"), write(rep))
 
 Front page: summary, headline figures and a scorecard against the previous year
-and the other companies. Then ten sections, each with computed commentary,
+and the other companies. Then up to eleven sections, each with computed commentary,
 charts and tables: growth; profitability and cost structure; returns and
 DuPont; balance sheet and working capital; liquidity and solvency; cash flow
-and earnings quality; scores; parent and group; peers; red flags and watch
-list. Appendices give every figure with its source page, the figures held back
-by validation, and definitions. Amounts are in the report's own currency: INR
+and earnings quality; scores; parent and group; peers; market valuation
+against sector peers (when a share price is saved); red flags and watch list.
+Appendices give every figure with its source page, the figures held back by
+validation, and definitions. Amounts are in the report's own currency: INR
 crore with Indian digit grouping for Indian companies, millions otherwise
 (finsight/report/money.py).
 """
@@ -29,6 +30,7 @@ from reportlab.platypus import (CondPageBreak, Image, KeepTogether, PageBreak, P
 
 from finsight.analysis.deep import dupont_attribution
 from finsight.analysis.ratios import cagr
+from finsight.analysis.valuation import LABELS, MULTIPLES
 from finsight.report import charts as ch
 from finsight.report import commentary as cm
 from finsight.report.charts import PEER_METRICS, fmt, short_name, value
@@ -553,8 +555,35 @@ def _peers(rep, story):
                                          "differ where a later report has not been processed.", ST["small"])]
 
 
+def _valuation(rep, story):
+    v, rel = rep.valuation, rep.relative
+    if v is None:
+        return
+    _section("10. Market valuation", story)
+    _para(cm.valuation(rep), story)
+    kinds = {"pe": "x", "pb": "x", "ev_ebitda": "x", "ev_revenue": "x", "fcf_yield": "pct"}
+    rows = [[""] + [LABELS[k] for k in MULTIPLES]]
+    own = [v] + sorted(rep.peer_values, key=lambda p: p.company)
+    for x in own:
+        rows.append([f"{short_name(x.company)}, FY{x.fiscal_year}"] + [fmt(x.multiples[k], kinds[k]) for k in MULTIPLES])
+    if rel and rep.peer_values:
+        rows.append(["Peer median"] + [fmt(rel.median[k], kinds[k]) for k in MULTIPLES])
+        rows.append([f"{short_name(rep.company)} against the median"] +
+                    [("–" if rel.premium[k] is None else f"{rel.premium[k]:+.0%}") for k in MULTIPLES])
+    label = 52 * mm
+    t = _table(rows, [label] + [(WIDTH - label) / len(MULTIPLES)] * len(MULTIPLES),
+               bands=[len(own) + 1] if rel and rep.peer_values else ())
+    t.setStyle(TableStyle([("BACKGROUND", (0, 1), (-1, 1), colors.HexColor(BAND))]))
+    notes = " ".join(f"{short_name(x.company)}: {n}." for x in own for n in x.notes)
+    story += [Spacer(1, 4), KeepTogether([t, Paragraph(
+        f"Share prices from Yahoo Finance on {v.quote.as_of}; FCF is cash from operations less capex; multiples are trailing, today's price over the "
+        "latest annual figures. Enterprise value is market capitalisation plus borrowings less cash and cash "
+        "equivalents. Peers are the listed companies of the same sector with figures in FinSight, from their "
+        "audited XBRL filings. " + notes + " Not investment advice.", ST["small"])])]
+
+
 def _flags(rep, story):
-    _section("10. Red flags and watch list", story)
+    _section(f"{11 if rep.valuation else 10}. Red flags and watch list", story)
     _para("Red flags are conditions that often precede trouble; the watch list holds milder conditions worth a "
           "closer look. Both are computed from the figures by fixed rules.", story, "small")
     rows = [["Year", "Kind", "Condition"]]
@@ -622,7 +651,8 @@ def _render(rep: CompanyReport, summary: Summary) -> bytes:
     story = []
     _front(rep, summary, story)
     story.append(PageBreak())
-    for section in (_growth, _profitability, _returns, _balance, _solvency, _cash, _scores, _group, _peers, _flags):
+    for section in (_growth, _profitability, _returns, _balance, _solvency, _cash, _scores, _group, _peers,
+                    _valuation, _flags):
         section(rep, story)
     _appendix(rep, story)
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)

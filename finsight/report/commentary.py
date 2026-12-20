@@ -6,6 +6,8 @@ involved, so nothing here needs checking against the figures afterwards.
 
 from __future__ import annotations
 
+from datetime import date
+
 from finsight.analysis.deep import dupont_attribution
 from finsight.analysis.ratios import cagr
 from finsight.report.charts import PEER_METRICS, fmt, short_name, value
@@ -227,3 +229,39 @@ def peers(rep: CompanyReport) -> str:
         ranks.append(f"last on {_list(bottom)}")
     s += " " + (", and ".join(ranks) if ranks else "ranks neither first nor last on any of the eight measures")
     return s + "."
+
+
+def valuation(rep: CompanyReport) -> str:
+    v, rel = rep.valuation, rep.relative
+    if v is None:
+        return ""
+    name = short_name(rep.company)
+    price = f"{v.currency} {v.quote.price:,.2f}"
+    day = date.fromisoformat(v.quote.as_of)
+    s = (f"At {price} a share on {day.day} {day:%B %Y}, {rep.company} has a market capitalisation of "
+         f"{money(v.market_cap)}")
+    if v.enterprise_value is not None:
+        s += f" and an enterprise value of {money(v.enterprise_value)}"
+    parts = []
+    if v.multiples["pe"] is not None:
+        parts.append(f"{v.multiples['pe']:.1f} times its FY{v.fiscal_year} net profit")
+    if v.multiples["ev_ebitda"] is not None:
+        parts.append(f"{v.multiples['ev_ebitda']:.1f} times EBITDA")
+    s += (", " + " and ".join(parts) if parts else "") + "."
+    if not parts and v.notes:
+        s += " " + v.notes[0] + "."
+    if not rel or not rep.peer_values:
+        return s + " No listed peer in the same currency has figures in FinSight, so there is no peer comparison."
+    peers = ", ".join(short_name(p) for p in rel.peers)
+    cmp = []
+    for k, label in (("pe", "P/E"), ("ev_ebitda", "EV/EBITDA")):
+        if rel.premium[k] is not None:
+            word = "premium" if rel.premium[k] > 0 else "discount"
+            cmp.append(f"a {abs(rel.premium[k]):.0%} {word} on {label} (peer median {rel.median[k]:.1f}x)")
+    if cmp:
+        s += f" Against its sector peers ({peers}) that is {_list(cmp)}."
+    implied = [f"{v.currency} {rel.implied_price[k]:,.0f} at the peer median {label}"
+               for k, label in (("pe", "P/E"), ("ev_ebitda", "EV/EBITDA")) if rel.implied_price[k]]
+    if implied:
+        s += f" Priced like its peers, the {name} share would be worth {_list(implied)}."
+    return s

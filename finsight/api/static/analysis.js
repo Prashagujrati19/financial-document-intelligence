@@ -40,13 +40,13 @@ const RATIOS = [
 // Amounts arrive in INR crore for Indian companies and in millions otherwise (the row's
 // "unit"); each is grouped the way its reports print it: 1,83,266 or 183,266.
 let currency = "INR";
-const amount = (v) => v.toLocaleString(currency === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: 0 });
+const money = (v) => v.toLocaleString(currency === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: 0 });
 function fmt(v, kind) {
   if (v === null || v === undefined || Number.isNaN(v)) return "–";
   if (kind === "pct") return `${(v * 100).toFixed(1)}%`;
   if (kind === "x") return `${v.toFixed(2)}x`;
   if (kind === "int") return String(v);
-  return amount(v);
+  return money(v);
 }
 
 const pdfLink = (src) => `/api/documents/${encodeURIComponent(src.doc_id)}/pdf#page=${src.page_nos[0]}`;
@@ -99,11 +99,11 @@ function barChart(target, points) {
       : `M${x0},${y0} V${end - r} Q${x0},${end} ${x0 + r},${end} H${x1 - r} Q${x1},${end} ${x1},${end - r} V${y0} Z`;
     const bar = svg("path", { d, class: p.prior ? "bar prior" : "bar" });
     chart.append(bar);
-    chart.append(Object.assign(svg("text", { x: cx, y: up ? y1 - 6 : y1 + 14, class: "value" }), { textContent: amount(p.value) }));
+    chart.append(Object.assign(svg("text", { x: cx, y: up ? y1 - 6 : y1 + 14, class: "value" }), { textContent: money(p.value) }));
     // hit target wider than the bar
     const hit = svg("rect", { x: cx - slot / 2, y: top, width: slot, height: H - top - bottom, class: "hit" });
     hit.addEventListener("mousemove", (e) => showTip(e,
-      `<b>${p.label}</b><br>${amount(p.value)} ${unitWord()}<br><span class="muted">${p.source ? sourceText(p.source) : ""}</span>`));
+      `<b>${p.label}</b><br>${money(p.value)} ${unitWord()}<br><span class="muted">${p.source ? sourceText(p.source) : ""}</span>`));
     hit.addEventListener("mouseleave", hideTip);
     if (p.source) hit.addEventListener("click", () => window.open(pdfLink(p.source), "_blank"));
     chart.append(hit);
@@ -137,7 +137,7 @@ function figureCell(year, key) {
   const v = year.figures[key];
   const src = year.sources[key];
   if (v === undefined || v === null) return el("td", { class: "num muted" }, "–");
-  const link = el("a", { href: pdfLink(src), target: "_blank", title: sourceText(src) }, amount(v));
+  const link = el("a", { href: pdfLink(src), target: "_blank", title: sourceText(src) }, money(v));
   return el("td", { class: "num" }, link, src.prior_year_column ? el("span", { class: "prior-mark" }, "*") : "");
 }
 
@@ -199,10 +199,44 @@ function showCompany() {
     ...RATIOS.filter(([k]) => years.some((y) => y.ratios[k] !== null && y.ratios[k] !== undefined)).map(([k, name, kind]) =>
       el("tr", {}, el("td", {}, name), ...years.map((y) => el("td", { class: "num" }, fmt(y.ratios[k], kind)))))));
 
+  loadValuation(selectedCompany);
+
   const flagged = years.filter((y) => y.red_flags.length).reverse();
   $("#flags").replaceChildren(...(flagged.length ? flagged.map((y) => el("div", { class: "flag-year" },
     el("h3", {}, `FY${y.fiscal_year}`), el("ul", {}, ...y.red_flags.map((f) => el("li", {}, f)))))
     : [el("p", { class: "muted" }, "None on the available figures.")]));
+}
+
+// ---------------------------------------------------------------- valuation
+const MULTIPLES = [["pe", "P/E", "x"], ["pb", "P/B", "x"], ["ev_ebitda", "EV/EBITDA", "x"],
+  ["ev_revenue", "EV/revenue", "x"], ["fcf_yield", "FCF yield", "pct"]];
+
+async function loadValuation(company) {
+  const box = $("#valuation");
+  $("#valuation-date").textContent = "";
+  const resp = await fetch(`/api/valuation?company=${encodeURIComponent(company)}`);
+  if (!resp.ok) {
+    box.replaceChildren(el("p", { class: "muted" },
+      "No share price saved for this company (scripts/value_companies.py --refresh)."));
+    return;
+  }
+  const v = await resp.json();
+  const own = v.valuation;
+  $("#valuation-date").textContent = `price ${own.currency} ${own.quote.price.toLocaleString(own.currency === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} on ${own.quote.as_of}`;
+  const head = el("tr", {}, el("th", {}, ""), ...MULTIPLES.map(([, name]) => el("th", { class: "num" }, name)));
+  const row = (label, m, cls = "") => el("tr", { class: cls }, el("td", {}, label),
+    ...MULTIPLES.map(([k, , kind]) => el("td", { class: "num" }, fmt(m[k], kind))));
+  const rows = [row(`${own.company}, FY${own.fiscal_year}`, own.multiples, "own"),
+    ...v.peers.map((p) => row(`${p.company}, FY${p.fiscal_year}`, p.multiples))];
+  if (v.peers.length) {
+    rows.push(row("Peer median", v.median, "median"));
+    rows.push(el("tr", {}, el("td", {}, "Against the median"), ...MULTIPLES.map(([k]) => el("td", { class: "num" },
+      v.premium[k] === null || v.premium[k] === undefined ? "–" : `${v.premium[k] > 0 ? "+" : ""}${(v.premium[k] * 100).toFixed(0)}%`))));
+  }
+  const notes = [own, ...v.peers].flatMap((p) => p.notes.map((n) => `${p.company}: ${n}.`));
+  box.replaceChildren(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...rows))),
+    el("p", { class: "note" }, `Trailing multiples: today's price over the latest annual figures. Enterprise value is ` +
+      `market capitalisation plus borrowings less cash. ${notes.join(" ")}`));
 }
 
 // ---------------------------------------------------------------- comparison view

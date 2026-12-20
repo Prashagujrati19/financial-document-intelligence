@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from finsight.analysis.reports import analyse
+from finsight.analysis.valuation import compare, latest_years, load_quotes, value_all
 from finsight.config import DATA
 from finsight.extraction.nse import METRICS
 from finsight.pipeline import Classifier, Extractor, run
@@ -189,6 +190,20 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
         if scope not in ("consolidated", "standalone"):
             raise HTTPException(422, "scope is consolidated or standalone")
         return [y.as_dict() for y in analyse(store, scope=scope) if company is None or y.company == company]
+
+    @app.get("/api/valuation")
+    async def valuation(company: str) -> dict:
+        """Price multiples of a company against the median of its sector peers, from the saved
+        share prices (scripts/value_companies.py --refresh). 404 when there is no price."""
+        years = latest_years(store)
+        vals = value_all(years, load_quotes())
+        if company not in vals:
+            raise HTTPException(404, f"no share price saved for {company!r}")
+        rel = compare(company, years, vals)
+        return {"valuation": vals[company].as_dict(),
+                "peers": [vals[p].as_dict() for p in rel.peers] if rel else [],
+                "median": rel.median if rel else {}, "premium": rel.premium if rel else {},
+                "implied_price": rel.implied_price if rel else {}}
 
     @app.get("/api/report")
     def report_pdf(company: str, scope: str = "consolidated", summary: str = "model") -> Response:

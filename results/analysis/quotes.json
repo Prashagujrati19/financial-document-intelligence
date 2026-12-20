@@ -1,0 +1,149 @@
+{
+ "ASIANPAINT.NS": {
+  "ticker": "ASIANPAINT.NS",
+  "currency": "INR",
+  "price": 2536.699951171875,
+  "shares": 958464572.0,
+  "as_of": "2026-12-21"
+ },
+ "BAJAJ-AUTO.NS": {
+  "ticker": "BAJAJ-AUTO.NS",
+  "currency": "INR",
+  "price": 10351.0,
+  "shares": 274803838.0,
+  "as_of": "2026-12-21"
+ },
+ "BHARTIARTL.NS": {
+  "ticker": "BHARTIARTL.NS",
+  "currency": "INR",
+  "price": 2002.4000244140625,
+  "shares": 6239448282.0,
+  "as_of": "2026-12-21"
+ },
+ "HCLTECH.NS": {
+  "ticker": "HCLTECH.NS",
+  "currency": "INR",
+  "price": 1446.0999755859375,
+  "shares": 2706625485.0,
+  "as_of": "2026-12-21"
+ },
+ "HINDUNILVR.NS": {
+  "ticker": "HINDUNILVR.NS",
+  "currency": "INR",
+  "price": 2177.60009765625,
+  "shares": 2349591262.0,
+  "as_of": "2026-12-21"
+ },
+ "INFY.NS": {
+  "ticker": "INFY.NS",
+  "currency": "INR",
+  "price": 1098.9000244140625,
+  "shares": 4050660035.0,
+  "as_of": "2026-12-21"
+ },
+ "ITC.NS": {
+  "ticker": "ITC.NS",
+  "currency": "INR",
+  "price": 305.0,
+  "shares": 12532969381.0,
+  "as_of": "2026-12-21"
+ },
+ "LT.NS": {
+  "ticker": "LT.NS",
+  "currency": "INR",
+  "price": 4324.7998046875,
+  "shares": 1375887184.0,
+  "as_of": "2026-12-21"
+ },
+ "M&M.NS": {
+  "ticker": "M&M.NS",
+  "currency": "INR",
+  "price": 3462.0,
+  "shares": 1200762264.0,
+  "as_of": "2026-12-21"
+ },
+ "MARUTI.NS": {
+  "ticker": "MARUTI.NS",
+  "currency": "INR",
+  "price": 13576.0,
+  "shares": 314402574.0,
+  "as_of": "2026-12-21"
+ },
+ "NESTLEIND.NS": {
+  "ticker": "NESTLEIND.NS",
+  "currency": "INR",
+  "price": 1318.0999755859375,
+  "shares": 1928314320.0,
+  "as_of": "2026-12-21"
+ },
+ "NTPC.NS": {
+  "ticker": "NTPC.NS",
+  "currency": "INR",
+  "price": 322.54998779296875,
+  "shares": 9696666134.0,
+  "as_of": "2026-12-21"
+ },
+ "RELIANCE.NS": {
+  "ticker": "RELIANCE.NS",
+  "currency": "INR",
+  "price": 1246.0,
+  "shares": 13532538722.0,
+  "as_of": "2026-12-21"
+ },
+ "SUNPHARMA.NS": {
+  "ticker": "SUNPHARMA.NS",
+  "currency": "INR",
+  "price": 2170.800048828125,
+  "shares": 2399334970.0,
+  "as_of": "2026-12-21"
+ },
+ "TATASTEEL.NS": {
+  "ticker": "TATASTEEL.NS",
+  "currency": "INR",
+  "price": 163.0399932861328,
+  "shares": 12471843241.0,
+  "as_of": "2026-12-21"
+ },
+ "TCS.NS": {
+  "ticker": "TCS.NS",
+  "currency": "INR",
+  "price": 2540.0,
+  "shares": 3618087518.0,
+  "as_of": "2026-12-21"
+ },
+ "TITAN.NS": {
+  "ticker": "TITAN.NS",
+  "currency": "INR",
+  "price": 4662.60009765625,
+  "shares": 887312335.0,
+  "as_of": "2026-12-21"
+ },
+ "TMCV.NS": {
+  "ticker": "TMCV.NS",
+  "currency": "INR",
+  "price": 425.95001220703125,
+  "shares": 3682855611.0,
+  "as_of": "2026-12-21"
+ },
+ "TMPV.NS": {
+  "ticker": "TMPV.NS",
+  "currency": "INR",
+  "price": 257.1000061035156,
+  "shares": 3683044911.0,
+  "as_of": "2026-12-21"
+ },
+ "ULTRACEMCO.NS": {
+  "ticker": "ULTRACEMCO.NS",
+  "currency": "INR",
+  "price": 12119.0,
+  "shares": 294064622.0,
+  "as_of": "2026-12-21"
+ },
+ "WIPRO.NS": {
+  "ticker": "WIPRO.NS",
+  "currency": "INR",
+  "price": 186.8000030517578,
+  "shares": 9894401683.0,
+  "as_of": "2026-12-21"
+ }
+}
