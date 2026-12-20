@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,8 @@ DATA = ROOT / "data"
 RAW_REPORTS = DATA / "raw" / "annual_reports"
 PROCESSED = DATA / "processed"
 PAGES_DIR = PROCESSED / "pages"
+# Ollama model used for statement extraction (v4 reads statements in any currency)
+EXTRACTOR_MODEL = os.environ.get("FINSIGHT_EXTRACTOR", "finsight-extractor-v4")
 
 COMPANIES = {
     "MM": "Mahindra & Mahindra",

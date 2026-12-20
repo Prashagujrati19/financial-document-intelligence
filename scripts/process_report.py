@@ -32,7 +32,8 @@ def main(argv=None) -> int:
     ap.add_argument("--doc-id")
     ap.add_argument("--company")
     ap.add_argument("--fiscal-year", type=int)
-    ap.add_argument("--model", default="finsight-extractor", help="Ollama model used for extraction")
+    ap.add_argument("--model", default=None, help="Ollama model used for extraction (default: FINSIGHT_EXTRACTOR "
+                                                   "or finsight-extractor-v4)")
     ap.add_argument("--schema", action="store_true", help="constrain the model output to the JSON schema")
     ap.add_argument("--db", type=Path, default=DATA / "finsight.db")
     ap.add_argument("--revalidate", action="store_true",

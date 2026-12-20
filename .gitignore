@@ -39,3 +39,6 @@ docs/build_report.py
 Thumbs.db
 .vscode/
 .idea/
+
+# The released extractor adapter is small enough to keep in the repository
+!models/*/adapter_model.safetensors

@@ -37,7 +37,9 @@ class Extractor(Protocol):
 class OllamaExtractor:
     """Statement extraction with a model served by Ollama."""
 
-    def __init__(self, model: str = "finsight-extractor", schema: bool = False, num_ctx: int = 6144):
+    def __init__(self, model: str | None = None, schema: bool = False, num_ctx: int = 6144):
+        from finsight.config import EXTRACTOR_MODEL
+        model = model or EXTRACTOR_MODEL
         self.name, self.schema, self.num_ctx = model, schema, num_ctx
 
     def __call__(self, statement: str, text: str) -> str:
