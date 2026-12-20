@@ -1,10 +1,18 @@
-from finsight.report.summary import Fact, check, crore, full_name
+from finsight.report.money import for_currency, using
+from finsight.report.summary import Fact, amount, check, full_name, money
 
 
 def test_crore_uses_indian_grouping():
-    assert crore(183316.4) == "1,83,316"
-    assert crore(952) == "952"
-    assert crore(-1234567) == "-12,34,567"
+    assert amount(183316.4) == "1,83,316"
+    assert amount(952) == "952"
+    assert amount(-1234567) == "-12,34,567"
+
+
+def test_other_currencies_in_millions_with_western_grouping():
+    with using(for_currency("USD")):
+        assert amount(94827.4) == "94,827"
+        assert money(-1234567) == "USD -1,234,567 million"
+    assert money(5278) == "INR 5,278 crore"     # back to the default once the report is done
 
 
 GIVEN = [Fact("Revenue from operations, FY2026: INR 1,83,316 crore (FY2025: INR 1,52,913 crore)"),

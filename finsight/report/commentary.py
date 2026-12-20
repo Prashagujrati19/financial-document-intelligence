@@ -10,6 +10,7 @@ from finsight.analysis.deep import dupont_attribution
 from finsight.analysis.ratios import cagr
 from finsight.report.charts import PEER_METRICS, fmt, short_name, value
 from finsight.report.data import CompanyReport
+from finsight.report.summary import money
 
 
 def _points(rep: CompanyReport, key: str):
@@ -36,7 +37,7 @@ def compound(rep: CompanyReport, key: str, name: str) -> str | None:
         return None
     (y0, a), (y1, b) = pts[0], pts[-1]
     n = y1 - y0
-    s = f"{name} went from INR {fmt(a, 'crore')} crore in FY{y0} to INR {fmt(b, 'crore')} crore in FY{y1}"
+    s = f"{name} went from {money(a)} in FY{y0} to {money(b)} in FY{y1}"
     rate = cagr(b, a, n)
     if rate is not None:
         s += f", {'a compound growth rate of ' + fmt(rate, 'pct') + ' a year' if n > 1 else 'a change of ' + fmt(rate, 'pct')}"
@@ -133,7 +134,7 @@ def balance(rep: CompanyReport) -> str:
               trend(rep, "inventory_days", "Inventory days", "days", 1)]
     nwc = r.get("net_working_capital")
     if nwc is not None:
-        parts.append(f"Net working capital was INR {fmt(nwc, 'crore')} crore"
+        parts.append(f"Net working capital was {money(nwc)}"
                      + (" (current liabilities above current assets)" if nwc < 0 else ""))
     return _join(parts)
 
@@ -146,9 +147,9 @@ def solvency(rep: CompanyReport) -> str:
     nd = r.get("net_debt")
     if nd is not None:
         if nd < 0:
-            parts.append(f"Cash exceeded borrowings in FY{y.fiscal_year}: net cash of INR {fmt(-nd, 'crore')} crore")
+            parts.append(f"Cash exceeded borrowings in FY{y.fiscal_year}: net cash of {money(-nd)}")
         else:
-            s = f"Net debt was INR {fmt(nd, 'crore')} crore in FY{y.fiscal_year}"
+            s = f"Net debt was {money(nd)} in FY{y.fiscal_year}"
             if r.get("net_debt_to_ebitda") is not None:
                 s += f", {fmt(r['net_debt_to_ebitda'], 'x')} EBITDA"
             parts.append(s)
@@ -165,13 +166,13 @@ def cash(rep: CompanyReport) -> str:
         np_ = sum(value(y, "net_profit") for y in rows)
         capex = sum(value(y, "capex") for y in rows)
         span = f"FY{rows[0].fiscal_year}" + (f"-FY{rows[-1].fiscal_year}" if len(rows) > 1 else "")
-        s = (f"Over {span}, cash from operations totalled INR {fmt(cfo, 'crore')} crore against net profit of "
-             f"INR {fmt(np_, 'crore')} crore")
+        s = (f"Over {span}, cash from operations totalled {money(cfo)} against net profit of "
+             f"{money(np_)}")
         if np_ > 0:
             s += f" ({fmt(cfo / np_, 'x')})"
         parts.append(s)
-        parts.append(f"Capital expenditure took INR {fmt(capex, 'crore')} crore, leaving free cash flow of "
-                     f"INR {fmt(cfo - capex, 'crore')} crore")
+        parts.append(f"Capital expenditure took {money(capex)}, leaving free cash flow of "
+                     f"{money(cfo - capex)}")
     y = rep.focus
     cd = y.ratios.get("capex_to_depreciation")
     if cd is not None:

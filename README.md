@@ -185,6 +185,7 @@ python scripts/process_report.py --all
 
 # PDF report per company (about 13 pages): growth, margins and costs, DuPont, working capital,
 # solvency, cash quality, Piotroski, standalone vs consolidated, peers, red flags, page references
+# Amounts are in the company's own currency: INR crore for Indian reports, millions otherwise
 python scripts/make_report.py --company "Maruti Suzuki"     # or --all; --no-model for a template summary
 
 # API and web page (http://127.0.0.1:8000): companies, comparison, uploads, report download

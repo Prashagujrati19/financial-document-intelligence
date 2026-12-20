@@ -57,3 +57,18 @@ def test_ratios_use_prior_year_and_opening_balances():
     assert fy26.ratios["roe"] == pytest.approx(150.0 / 600.0)        # profit over average equity
     assert fy26.ratios["free_cash_flow"] == pytest.approx(120.0)
     assert fy26.ratios["net_margin"] == pytest.approx(0.125)
+
+
+def test_other_currencies_in_millions_on_their_own_year_end():
+    store = Store(":memory:")
+    store.replace_document("TSLA_FY2025", "Tesla", 2025, None, [])
+    cols = [{"period_end": "2025-12-31", "months": 12}, {"period_end": "2024-12-31", "months": 12},
+            {"period_end": "2025-09-30", "months": 3}]                  # an odd column is not a year
+    store.add_statement("TSLA_FY2025", "profit_loss", "consolidated", [50], {
+        "unit": "USD thousand", "columns": cols,
+        "values": {"revenue_from_operations": [94827000.0, 97690000.0, 28095000.0]}}, "", "m", [])
+    years = collect(store)
+    assert sorted(fy for (_, _, fy) in years) == [2024, 2025]
+    fy25 = years[("Tesla", "consolidated", 2025)]
+    assert fy25.currency == "USD" and fy25.figures["revenue"] == pytest.approx(94827.0)
+    assert fy25.as_dict()["unit"] == "USD million"

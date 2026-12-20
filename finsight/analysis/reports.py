@@ -1,7 +1,8 @@
 """Financial analysis of the figures extracted from annual reports.
 
 Turns the stored, validated figures (finsight/storage/db.py) into one row per
-company, scope and fiscal year, in INR crore, and runs the ratios, scores and
+company, scope and fiscal year, in the report's currency (INR crore for Indian
+reports, millions for every other currency), and runs the ratios, scores and
 red flags of finsight/analysis/ratios.py on them.
 
 A year's figures come from that year's own report. A report also prints the
@@ -17,10 +18,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from finsight.analysis.deep import extended, watch_list
-from finsight.analysis.ratios import ratios, red_flags
-from finsight.storage.db import Store
+from collections import Counter
 
-CRORE = 1e7
+from finsight.analysis.ratios import ratios, red_flags
+from finsight.extraction.units import display_scale
+from finsight.storage.db import Store
 
 # extraction metric -> field name used by finsight.analysis.ratios
 FIELDS = {
@@ -64,6 +66,7 @@ class Year:
     company: str
     scope: str
     fiscal_year: int
+    currency: str = "INR"
     figures: dict[str, float | None] = field(default_factory=dict)
     sources: dict[str, Source] = field(default_factory=dict)
     ratios: dict = field(default_factory=dict)
@@ -71,22 +74,34 @@ class Year:
     watch: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
+        word = display_scale(self.currency)[0]
         return {"company": self.company, "scope": self.scope, "fiscal_year": self.fiscal_year,
-                "figures": self.figures, "ratios": self.ratios, "red_flags": self.red_flags, "watch": self.watch,
-                "sources": {k: vars(v) for k, v in self.sources.items()}}
+                "currency": self.currency, "unit": f"{self.currency} {word}",
+                "figures": self.figures, "ratios": self.ratios, "red_flags": self.red_flags,
+                "watch": self.watch, "sources": {k: vars(v) for k, v in self.sources.items()}}
 
 
-def _fiscal_year(period_end: str | None) -> int | None:
-    # Indian companies close their year on 31 March: 2026-03-31 is FY2026
-    if not period_end or len(period_end) < 10 or period_end[5:10] != "03-31":
+def _fiscal_year(period_end: str | None, year_end: str) -> int | None:
+    """The fiscal year a column belongs to, named after the year it ends in (2026-03-31 is FY2026).
+
+    Only columns that end on the company's own year-end date count (31 March for Indian companies,
+    31 December for most others); an interim or odd-dated column gives None.
+    """
+    if not period_end or len(period_end) < 10 or period_end[5:10] != year_end:
         return None
     return int(period_end[:4])
 
 
+def _year_end(facts: list[dict]) -> str:
+    """Month and day a document's own year ends on: the commonest end date of its current-year column."""
+    ends = Counter(f["period_end"][5:10] for f in facts if f["column_index"] == 0 and f.get("period_end"))
+    return ends.most_common(1)[0][0] if ends else "03-31"
+
+
 def _value(metric: str, fact: dict) -> float | None:
-    if fact["value_inr"] is None:
+    if fact.get("amount") is None or not fact.get("currency"):
         return None
-    v = fact["value_inr"] / CRORE
+    v = fact["amount"] / display_scale(fact["currency"])[1]
     # capital expenditure is printed as an outflow, in brackets; the ratios take it as a positive amount
     return abs(v) if metric == "capital_expenditure" else v
 
@@ -97,13 +112,15 @@ def collect(store: Store) -> dict[tuple[str, str, int], Year]:
     # own-report figures first, so a comparative column never overrides them
     facts = []
     for doc in store.documents():
-        for f in store.facts(doc["doc_id"]):
+        doc_facts = store.facts(doc["doc_id"])
+        doc = doc | {"year_end": _year_end(doc_facts)}
+        for f in doc_facts:
             facts.append((doc, f))
     facts.sort(key=lambda df: df[1]["column_index"] != 0)
 
     for doc, f in facts:
         name = FIELDS.get(f["metric"])
-        fy = _fiscal_year(f["period_end"])
+        fy = _fiscal_year(f["period_end"], doc["year_end"])
         if name is None or fy is None:
             continue
         flow = f["statement"] != "balance_sheet"
@@ -113,8 +130,8 @@ def collect(store: Store) -> dict[tuple[str, str, int], Year]:
         if not own and fy != doc["fiscal_year"] - 1:
             continue
         key = (doc["company"], f["scope"], fy)
-        year = years.setdefault(key, Year(doc["company"], f["scope"], fy))
-        if name in year.figures:
+        year = years.setdefault(key, Year(doc["company"], f["scope"], fy, f["currency"] or "INR"))
+        if name in year.figures or f["currency"] != year.currency:
             continue
         value = _value(f["metric"], f)
         if value is None:

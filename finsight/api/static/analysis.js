@@ -33,17 +33,20 @@ const RATIOS = [
   ["debt_to_equity", "Debt to equity", "x"],
   ["interest_coverage", "Interest coverage", "x"],
   ["cfo_to_net_profit", "Cash from operations / net profit", "x"],
-  ["free_cash_flow", "Free cash flow, INR crore", "cr"],
+  ["free_cash_flow", "Free cash flow", "cr"],
   ["piotroski_f", "Piotroski F-score (0-9)", "int"],
 ];
 
-const crore = (v) => v.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+// Amounts arrive in INR crore for Indian companies and in millions otherwise (the row's
+// "unit"); each is grouped the way its reports print it: 1,83,266 or 183,266.
+let currency = "INR";
+const amount = (v) => v.toLocaleString(currency === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: 0 });
 function fmt(v, kind) {
   if (v === null || v === undefined || Number.isNaN(v)) return "–";
   if (kind === "pct") return `${(v * 100).toFixed(1)}%`;
   if (kind === "x") return `${v.toFixed(2)}x`;
   if (kind === "int") return String(v);
-  return crore(v);
+  return amount(v);
 }
 
 const pdfLink = (src) => `/api/documents/${encodeURIComponent(src.doc_id)}/pdf#page=${src.page_nos[0]}`;
@@ -96,11 +99,11 @@ function barChart(target, points) {
       : `M${x0},${y0} V${end - r} Q${x0},${end} ${x0 + r},${end} H${x1 - r} Q${x1},${end} ${x1},${end - r} V${y0} Z`;
     const bar = svg("path", { d, class: p.prior ? "bar prior" : "bar" });
     chart.append(bar);
-    chart.append(Object.assign(svg("text", { x: cx, y: up ? y1 - 6 : y1 + 14, class: "value" }), { textContent: crore(p.value) }));
+    chart.append(Object.assign(svg("text", { x: cx, y: up ? y1 - 6 : y1 + 14, class: "value" }), { textContent: amount(p.value) }));
     // hit target wider than the bar
     const hit = svg("rect", { x: cx - slot / 2, y: top, width: slot, height: H - top - bottom, class: "hit" });
     hit.addEventListener("mousemove", (e) => showTip(e,
-      `<b>${p.label}</b><br>${crore(p.value)} crore<br><span class="muted">${p.source ? sourceText(p.source) : ""}</span>`));
+      `<b>${p.label}</b><br>${amount(p.value)} ${unitWord()}<br><span class="muted">${p.source ? sourceText(p.source) : ""}</span>`));
     hit.addEventListener("mouseleave", hideTip);
     if (p.source) hit.addEventListener("click", () => window.open(pdfLink(p.source), "_blank"));
     chart.append(hit);
@@ -127,11 +130,14 @@ async function loadAnalysis() {
   showCompany();
 }
 
+const unitWord = () => (currency === "INR" ? "crore" : "million");
+
 function figureCell(year, key) {
+  currency = year.currency || "INR";
   const v = year.figures[key];
   const src = year.sources[key];
   if (v === undefined || v === null) return el("td", { class: "num muted" }, "–");
-  const link = el("a", { href: pdfLink(src), target: "_blank", title: sourceText(src) }, crore(v));
+  const link = el("a", { href: pdfLink(src), target: "_blank", title: sourceText(src) }, amount(v));
   return el("td", { class: "num" }, link, src.prior_year_column ? el("span", { class: "prior-mark" }, "*") : "");
 }
 
@@ -164,12 +170,15 @@ $("#download-report").addEventListener("click", async (e) => {
 function showCompany() {
   const years = analysisRows.filter((r) => r.company === selectedCompany).sort((a, b) => a.fiscal_year - b.fiscal_year);
   const latest = years[years.length - 1];
+  currency = latest.currency || "INR";
+  const unit = latest.unit || "INR crore";
+  document.querySelectorAll("#view-company .unit").forEach((n) => { n.textContent = unit; });
   const head = el("tr", {}, el("th", {}, ""), ...years.map((y) => el("th", { class: "num" }, `FY${y.fiscal_year}`)));
 
   // headline tiles for the latest year
   const tiles = [
-    ["Revenue", fmt(latest.figures.revenue, "cr"), "INR crore"],
-    ["Net profit", fmt(latest.figures.net_profit, "cr"), "INR crore"],
+    ["Revenue", fmt(latest.figures.revenue, "cr"), unit],
+    ["Net profit", fmt(latest.figures.net_profit, "cr"), unit],
     ["Net margin", fmt(latest.ratios.net_margin, "pct"), ""],
     ["Return on equity", fmt(latest.ratios.roe, "pct"), ""],
   ];
@@ -210,9 +219,10 @@ async function loadCompare() {
   const cols = [...latest.values()].sort((a, b) => a.company.localeCompare(b.company));
   if (!cols.length) { $("#compare").replaceChildren(); return; }
   const head = el("tr", {}, el("th", {}, ""), ...cols.map((c) => el("th", { class: "num" }, c.company, el("br"),
-    el("span", { class: "muted small" }, `FY${c.fiscal_year}`))));
-  const figRows = [["revenue", "Revenue, INR crore"], ["net_profit", "Net profit, INR crore"],
-    ["total_assets", "Total assets, INR crore"]].map(([k, name]) =>
+    el("span", { class: "muted small" }, `FY${c.fiscal_year}, ${c.unit || "INR crore"}`))));
+  // amounts stay in each company's own currency; the unit is under its name
+  const figRows = [["revenue", "Revenue"], ["net_profit", "Net profit"],
+    ["total_assets", "Total assets"]].map(([k, name]) =>
     el("tr", {}, el("td", {}, name), ...cols.map((c) => figureCell(c, k))));
   const ratioRows = RATIOS.filter(([k]) => cols.some((c) => c.ratios[k] !== null && c.ratios[k] !== undefined))
     .map(([k, name, kind]) => {

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from finsight.analysis.reports import Source, Year, analyse
+from finsight.report.money import Money, for_currency
 from finsight.storage.db import Store
 
 STATEMENT_NAMES = {"balance_sheet": "balance sheet", "profit_loss": "statement of profit and loss",
@@ -38,6 +39,11 @@ class CompanyReport:
     @property
     def other_scope_name(self) -> str:
         return "standalone" if self.scope == "consolidated" else "consolidated"
+
+    @property
+    def money(self) -> Money:
+        """The unit the report shows amounts in: INR crore, or millions of the company's currency."""
+        return for_currency(self.years[-1].currency)
 
     @property
     def latest(self) -> Year:
@@ -85,15 +91,17 @@ def companies(store: Store) -> list[str]:
 def gather(store: Store, company: str, scope: str = "consolidated") -> CompanyReport:
     every = [y for y in analyse(store, scope=scope) if y.figures]
     years = [y for y in every if y.company == company]
+    if not years:
+        raise LookupError(f"no {scope} figures for {company!r}")
+    currency = years[-1].currency
     latest: dict[str, Year] = {}
+    # peers report in the same currency, so their amounts can sit on one chart
     for y in sorted(every, key=lambda y: y.fiscal_year):
-        if y.company != company and y.figures.get("revenue") is not None:
+        if y.company != company and y.currency == currency and y.figures.get("revenue") is not None:
             latest[y.company] = y
     other = "standalone" if scope == "consolidated" else "consolidated"
     other_years = sorted((y for y in analyse(store, scope=other) if y.company == company and y.figures),
                          key=lambda y: y.fiscal_year)
-    if not years:
-        raise LookupError(f"no {scope} figures for {company!r}")
     docs = {d["doc_id"]: d for d in store.documents() if d["company"] == company}
     printed = {doc_id: {p["page_no"]: p["printed_page"] for p in store.pages(doc_id)} for doc_id in docs}
     held = []

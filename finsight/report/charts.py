@@ -16,7 +16,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
 from finsight.report.data import CompanyReport  # noqa: E402
-from finsight.report.summary import crore  # noqa: E402
+from finsight.report.money import current  # noqa: E402
+from finsight.report.summary import amount  # noqa: E402
 
 TEXT, MUTED = "#191919", "#666666"
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]
@@ -43,7 +44,7 @@ def fmt(v, kind: str) -> str:
         return f"{v:.0f}"
     if kind == "int":
         return str(int(v))
-    return crore(v)
+    return amount(v)
 
 
 def _scale(v, kind):
@@ -57,7 +58,7 @@ def _axis_fmt(kind):
         return FuncFormatter(lambda v, _: f"{v:.1f}x")
     if kind == "days":
         return FuncFormatter(lambda v, _: f"{v:.0f}")
-    return FuncFormatter(lambda v, _: crore(v))
+    return FuncFormatter(lambda v, _: amount(v))
 
 
 def _png(fig, w, h):
@@ -184,10 +185,10 @@ def stacked(rep: CompanyReport, title: str, keys, percent: bool = False, h: floa
             bottoms[j] += v
     if not percent:
         for j, b in enumerate(bottoms):
-            ax.annotate(crore(b), (j, b), xytext=(0, 2), textcoords="offset points", ha="center", fontsize=6.5,
+            ax.annotate(amount(b), (j, b), xytext=(0, 2), textcoords="offset points", ha="center", fontsize=6.5,
                         color=TEXT)
     ax.set_xticks(range(len(years)), _fy(years))
-    ax.yaxis.set_major_formatter(_axis_fmt("pct" if percent else "crore"))
+    ax.yaxis.set_major_formatter(_axis_fmt("pct" if percent else "money"))
     if percent:
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0f}%"))
         ax.set_ylim(0, 100)
@@ -202,8 +203,8 @@ def stacked(rep: CompanyReport, title: str, keys, percent: bool = False, h: floa
 def revenue_profit(rep: CompanyReport):
     h = 2.3
     fig, axes = plt.subplots(1, 2, figsize=(W, h))
-    for ax, (key, title) in zip(axes, (("revenue", "Revenue from operations, INR crore"),
-                                       ("net_profit", "Net profit, INR crore"))):
+    for ax, (key, title) in zip(axes, (("revenue", f"Revenue from operations, {current().label}"),
+                                       ("net_profit", f"Net profit, {current().label}"))):
         vals = [y.figures.get(key) for y in rep.years]
         for i, y in enumerate(rep.years):
             v = vals[i]
@@ -211,7 +212,7 @@ def revenue_profit(rep: CompanyReport):
                 continue
             prior = y.sources.get(key) is not None and y.sources[key].prior_year_column
             ax.bar(i, v, width=0.6, color=LIGHT if prior else SERIES[0], zorder=2)
-            ax.annotate(crore(v), (i, v), xytext=(0, 2), textcoords="offset points", ha="center", fontsize=7,
+            ax.annotate(amount(v), (i, v), xytext=(0, 2), textcoords="offset points", ha="center", fontsize=7,
                         color=TEXT)
         ax.set_xticks(range(len(rep.years)), _fy([y.fiscal_year for y in rep.years]))
         ax.set_yticks([])
@@ -267,12 +268,12 @@ def waterfall(rep: CompanyReport):
             level += v
         ax.bar(i, height, bottom=bottom, width=0.62, color=color, zorder=2)
         top = bottom + height
-        label = crore(v) if kind == "total" else ("+" if v >= 0 else "") + crore(v)
+        label = amount(v) if kind == "total" else ("+" if v >= 0 else "") + amount(v)
         ax.annotate(label, (i, top), xytext=(0, 2), textcoords="offset points", ha="center", fontsize=6.2,
                     color=TEXT)
     ax.set_xticks(range(len(steps)), [s[0] for s in steps], fontsize=6.3)
-    ax.yaxis.set_major_formatter(_axis_fmt("crore"))
-    _style(ax, f"From revenue to net profit, FY{y.fiscal_year}, INR crore")
+    ax.yaxis.set_major_formatter(_axis_fmt("money"))
+    _style(ax, f"From revenue to net profit, FY{y.fiscal_year}, {current().label}")
     from matplotlib.patches import Patch
     ax.legend(handles=[Patch(color=SERIES[0], label="Total"), Patch(color=SERIES[2], label="Adds"),
                        Patch(color=SERIES[1], label="Deducts")], frameon=False, fontsize=7, ncol=3,
@@ -363,8 +364,8 @@ def scopes(rep: CompanyReport):
     h = 2.3
     fig, axes = plt.subplots(1, 2, figsize=(W, h))
     names = (rep.scope.capitalize(), rep.other_scope_name.capitalize())
-    for ax, (key, title) in zip(axes, (("revenue", "Revenue from operations, INR crore"),
-                                       ("net_profit", "Net profit, INR crore"))):
+    for ax, (key, title) in zip(axes, (("revenue", f"Revenue from operations, {current().label}"),
+                                       ("net_profit", f"Net profit, {current().label}"))):
         for j, y in enumerate(years):
             for i, src in enumerate((y, other[y.fiscal_year])):
                 v = src.figures.get(key)
@@ -373,10 +374,10 @@ def scopes(rep: CompanyReport):
                 x = j - 0.2 + 0.4 * i
                 ax.bar(x, v, width=0.4, color=SERIES[i], edgecolor="white", linewidth=1, zorder=2,
                        label=names[i] if j == 0 else None)
-                ax.annotate(crore(v), (x, v), xytext=(0, 2), textcoords="offset points", ha="center",
+                ax.annotate(amount(v), (x, v), xytext=(0, 2), textcoords="offset points", ha="center",
                             fontsize=5.8, color=TEXT)
         ax.set_xticks(range(len(years)), _fy([y.fiscal_year for y in years]))
-        ax.yaxis.set_major_formatter(_axis_fmt("crore"))
+        ax.yaxis.set_major_formatter(_axis_fmt("money"))
         _style(ax, title)
         _legend(ax, 2)
     fig.tight_layout()

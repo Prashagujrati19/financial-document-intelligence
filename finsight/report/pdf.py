@@ -8,8 +8,9 @@ charts and tables: growth; profitability and cost structure; returns and
 DuPont; balance sheet and working capital; liquidity and solvency; cash flow
 and earnings quality; scores; parent and group; peers; red flags and watch
 list. Appendices give every figure with its source page, the figures held back
-by validation, and definitions. Amounts are INR crore with Indian digit
-grouping, as in the reports.
+by validation, and definitions. Amounts are in the report's own currency: INR
+crore with Indian digit grouping for Indian companies, millions otherwise
+(finsight/report/money.py).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from finsight.report import charts as ch
 from finsight.report import commentary as cm
 from finsight.report.charts import PEER_METRICS, fmt, short_name, value
 from finsight.report.data import CompanyReport
+from finsight.report.money import current, using
 from finsight.report.summary import Summary
 
 TEXT, MUTED, LINE, BAND = "#191919", "#666666", "#d9dee4", "#f3f5f7"
@@ -237,10 +239,10 @@ def _front(rep: CompanyReport, summary: Summary, story):
         return None, y.fiscal_year
 
     nd, nd_year = recent("net_debt")
-    tiles = [("Revenue, INR crore", *recent("revenue"), "crore"), ("Net profit, INR crore", *recent("net_profit"), "crore"),
+    tiles = [(f"Revenue, {current().label}", *recent("revenue"), "money"), (f"Net profit, {current().label}", *recent("net_profit"), "money"),
              ("EBITDA margin", *recent("ebitda_margin"), "pct"), ("Return on equity", *recent("roe"), "pct"),
-             ("Net cash, INR crore" if nd is not None and nd < 0 else "Net debt, INR crore",
-              abs(nd) if nd is not None else None, nd_year, "crore"),
+             (f"Net cash, {current().label}" if nd is not None and nd < 0 else f"Net debt, {current().label}",
+              abs(nd) if nd is not None else None, nd_year, "money"),
              ("Piotroski F-score", *recent("piotroski_f"), "int")]
     cells = [[Paragraph(f"{label}, FY{fy}", ST["tile_label"]) for label, _, fy, _ in tiles],
              [Paragraph(fmt(v, kind), ST["tile_value"]) for _, v, fy, kind in tiles]]
@@ -310,13 +312,13 @@ def _growth(rep, story):
 
     p, y = rep.previous, rep.latest
     if p:
-        rows = [["INR crore", f"FY{p.fiscal_year}", f"FY{y.fiscal_year}", "Change", "Change %"]]
+        rows = [[f"{current().label}", f"FY{p.fiscal_year}", f"FY{y.fiscal_year}", "Change", "Change %"]]
         for key, name in FIGURES:
             a, b = p.figures.get(key), y.figures.get(key)
             if a is None and b is None:
                 continue
             d = None if a is None or b is None else b - a
-            rows.append([name, fmt(a, "crore"), fmt(b, "crore"), fmt(d, "crore"),
+            rows.append([name, fmt(a, "money"), fmt(b, "money"), fmt(d, "money"),
                          fmt(d / abs(a), "pct") if d is not None and a else "–"])
         col = (WIDTH - LABEL_W) / 4
         story += [KeepTogether([Paragraph(f"Year-on-year change, FY{p.fiscal_year} to FY{y.fiscal_year}", ST["h2"]),
@@ -342,7 +344,7 @@ def _profitability(rep, story):
         ("EBITDA margin", "ebitda_margin", "pct"), ("EBIT margin", "ebit_margin", "pct"),
         ("Profit before tax margin", "pbt_margin", "pct"), ("Net margin", "net_margin", "pct"),
         "Other",
-        ("EBITDA, INR crore", "ebitda", "crore"), ("Effective tax rate", "effective_tax_rate", "pct"),
+        (f"EBITDA, {current().label}", "ebitda", "money"), ("Effective tax rate", "effective_tax_rate", "pct"),
         ("Other income / profit before tax", "other_income_to_pbt", "pct"),
         ("Operating leverage (EBITDA growth / revenue growth)", "operating_leverage", "x"),
     ], head="Common-size statement of profit and loss")
@@ -393,11 +395,11 @@ def _share_of_assets(key):
 def _balance(rep, story):
     _section("4. Balance sheet and working capital", story)
     _para(cm.balance(rep), story)
-    _chart(ch.stacked(rep, "Assets, INR crore", [("non_current_assets", "Non-current assets"),
+    _chart(ch.stacked(rep, f"Assets, {current().label}", [("non_current_assets", "Non-current assets"),
                                                   ("inventories", "Inventories"), ("trade_receivables", "Receivables"),
                                                   ("cash", "Cash"), ("other_current_assets", "Other current assets")]),
            story)
-    _chart(ch.stacked(rep, "Funding, INR crore", [("total_equity", "Equity"),
+    _chart(ch.stacked(rep, f"Funding, {current().label}", [("total_equity", "Equity"),
                                                    ("borrowings_non_current", "Borrowings, non-current"),
                                                    ("borrowings_current", "Borrowings, current"),
                                                    ("other_liabilities", "Other liabilities")]), story)
@@ -420,7 +422,7 @@ def _balance(rep, story):
                                                                ("inventory_days", "Inventory days")], "days"), story, 8)
     t = _year_table(rep, [
         ("Receivable days", "receivable_days", "days"), ("Inventory days", "inventory_days", "days"),
-        ("Net working capital, INR crore", "net_working_capital", "crore"),
+        (f"Net working capital, {current().label}", "net_working_capital", "money"),
         ("Net working capital / revenue", "nwc_to_revenue", "pct"),
         ("Asset turnover", "asset_turnover", "x"), ("Non-current asset turnover", "non_current_asset_turnover", "x"),
     ], head="Efficiency")
@@ -434,8 +436,8 @@ def _solvency(rep, story):
     _chart(ch.lines(rep, "Liquidity (dashed line: 1.0x)", [("current_ratio", "Current ratio"),
                                                             ("quick_ratio", "Quick ratio"),
                                                             ("cash_ratio", "Cash ratio")], "x", ref=1.0), story)
-    _chart(ch.grouped(rep, "Borrowings and cash, INR crore", [("total_debt", "Borrowings"), ("cash", "Cash"),
-                                                               ("net_debt", "Net debt")], "crore"), story)
+    _chart(ch.grouped(rep, f"Borrowings and cash, {current().label}", [("total_debt", "Borrowings"), ("cash", "Cash"),
+                                                               ("net_debt", "Net debt")], "money"), story)
     _chart(ch.lines(rep, "Leverage", [("debt_to_equity", "Debt to equity"),
                                       ("net_debt_to_equity", "Net debt to equity"),
                                       ("net_debt_to_ebitda", "Net debt / EBITDA")], "x"), story)
@@ -443,8 +445,8 @@ def _solvency(rep, story):
         "Liquidity",
         ("Current ratio", "current_ratio", "x"), ("Quick ratio", "quick_ratio", "x"), ("Cash ratio", "cash_ratio", "x"),
         "Leverage",
-        ("Borrowings, INR crore", "total_debt", "crore"), ("Cash, INR crore", "cash", "crore"),
-        ("Net debt, INR crore", "net_debt", "crore"), ("Debt to equity", "debt_to_equity", "x"),
+        (f"Borrowings, {current().label}", "total_debt", "money"), (f"Cash, {current().label}", "cash", "money"),
+        (f"Net debt, {current().label}", "net_debt", "money"), ("Debt to equity", "debt_to_equity", "x"),
         ("Net debt to equity", "net_debt_to_equity", "x"), ("Net debt / EBITDA", "net_debt_to_ebitda", "x"),
         ("Borrowings / total assets", "debt_to_assets", "pct"), ("Equity / total assets", "equity_ratio", "pct"),
         ("Interest coverage (EBIT / finance costs)", "interest_coverage", "x"),
@@ -456,17 +458,17 @@ def _solvency(rep, story):
 def _cash(rep, story):
     _section("6. Cash flow and earnings quality", story)
     _para(cm.cash(rep), story)
-    _chart(ch.grouped(rep, "Profit and cash, INR crore", [("net_profit", "Net profit"),
+    _chart(ch.grouped(rep, f"Profit and cash, {current().label}", [("net_profit", "Net profit"),
                                                            ("operating_cash_flow", "Cash from operations"),
                                                            ("capex", "Capital expenditure"),
-                                                           ("free_cash_flow", "Free cash flow")], "crore"), story)
+                                                           ("free_cash_flow", "Free cash flow")], "money"), story)
     _chart(ch.lines(rep, "Cash conversion and reinvestment (dashed line: 1.0x)",
                     [("cfo_to_net_profit", "Cash from operations / net profit"),
                      ("capex_to_depreciation", "Capital expenditure / depreciation")], "x", ref=1.0), story)
     t = _year_table(rep, [
-        ("Cash from operations, INR crore", "operating_cash_flow", "crore"),
-        ("Capital expenditure, INR crore", "capex", "crore"),
-        ("Free cash flow, INR crore", "free_cash_flow", "crore"),
+        (f"Cash from operations, {current().label}", "operating_cash_flow", "money"),
+        (f"Capital expenditure, {current().label}", "capex", "money"),
+        (f"Free cash flow, {current().label}", "free_cash_flow", "money"),
         ("Cash from operations / revenue", "cfo_margin", "pct"), ("Free cash flow / revenue", "fcf_margin", "pct"),
         ("Capital expenditure / revenue", "capex_to_revenue", "pct"),
         ("Capital expenditure / depreciation", "capex_to_depreciation", "x"),
@@ -510,12 +512,12 @@ def _group(rep, story):
         y = common[-1]
         o = other[y.fiscal_year]
         cons, stand = (y, o) if rep.scope == "consolidated" else (o, y)
-        rows = [[f"FY{y.fiscal_year}, INR crore", "Standalone", "Consolidated", "Standalone share"]]
+        rows = [[f"FY{y.fiscal_year}, {current().label}", "Standalone", "Consolidated", "Standalone share"]]
         for key, name in FIGURES:
             s, c = stand.figures.get(key), cons.figures.get(key)
             if s is None and c is None:
                 continue
-            rows.append([name, fmt(s, "crore"), fmt(c, "crore"),
+            rows.append([name, fmt(s, "money"), fmt(c, "money"),
                          fmt(s / c, "pct") if s is not None and c and c > 0 and s >= 0 else "–"])
         col = (WIDTH - LABEL_W) / 3
         story += [Spacer(1, 4), _table(rows, [LABEL_W] + [col] * 3)]
@@ -569,14 +571,14 @@ def _appendix(rep, story):
     years = rep.years
     story += [CondPageBreak(120 * mm), Paragraph("Appendix A. Figures and their sources", ST["h1"])]
     col = (WIDTH - LABEL_W) / len(years)
-    rows = [["INR crore"] + [f"FY{y.fiscal_year}" for y in years]]
+    rows = [[f"{current().label}"] + [f"FY{y.fiscal_year}" for y in years]]
     for key, name in FIGURES:
         if not any(y.figures.get(key) is not None for y in years):
             continue
         cells = [name]
         for y in years:
             v = y.figures.get(key)
-            cells.append("–" if v is None else fmt(v, "crore") + ("*" if y.sources[key].prior_year_column else ""))
+            cells.append("–" if v is None else fmt(v, "money") + ("*" if y.sources[key].prior_year_column else ""))
         rows.append(cells)
     story.append(_table(rows, [LABEL_W] + [col] * len(years)))
     lines = "<br/>".join(f"FY{fy}: " + "; ".join(refs) for fy, refs in rep.sources_by_year().items() if refs)
@@ -609,6 +611,11 @@ def _appendix(rep, story):
 
 
 def render(rep: CompanyReport, summary: Summary) -> bytes:
+    with using(rep.money):
+        return _render(rep, summary)
+
+
+def _render(rep: CompanyReport, summary: Summary) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
                             bottomMargin=18 * mm, title=f"{rep.company}: annual report analysis", author="FinSight")

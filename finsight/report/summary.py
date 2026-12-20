@@ -19,6 +19,7 @@ import re
 from dataclasses import dataclass, field
 
 from finsight.report.data import CompanyReport
+from finsight.report.money import current, using
 
 MODEL = "qwen3.5:2b"
 NUMBER = re.compile(r"(?<![A-Za-z\d])-?\d[\d,]*(?:\.\d+)?")
@@ -38,15 +39,14 @@ SLIGHT_LIMIT = 0.15   # nor is one of more than 15% "slight"
 CLAUSE = re.compile(r",|;|\b(?:while|whereas|but|although|though|alongside|and)\b", re.I)
 
 
-def crore(v: float) -> str:
-    """Indian digit grouping, as the reports print it: 1,83,266."""
-    neg, v = v < 0, abs(round(v))
-    s = str(int(v))
-    if len(s) > 3:
-        head, tail = s[:-3], s[-3:]
-        head = ",".join([head[max(0, i - 2):i] for i in range(len(head), 0, -2)][::-1])
-        s = f"{head},{tail}"
-    return f"-{s}" if neg else s
+def amount(v: float) -> str:
+    """A figure in the report's unit, grouped as the reports print it: 1,83,266 (INR crore), 94,827."""
+    return current().fmt(v)
+
+
+def money(v: float) -> str:
+    """'INR 1,83,266 crore', 'USD 94,827 million'."""
+    return current().amount(v)
 
 
 def pct(v: float) -> str:
@@ -79,8 +79,8 @@ def facts(rep: CompanyReport) -> list[Fact]:
     f, r = y.figures, y.ratios
     out = []
 
-    def compare(name, cur, prev, fmt, money=False, higher_is_better=True):
-        shown = (lambda v: f"INR {fmt(v)} crore") if money else fmt
+    def compare(name, cur, prev, fmt, as_money=False, higher_is_better=True):
+        shown = (lambda v: current().amount(v)) if as_money else fmt
         fact = Fact(f"{name}, {fy}: {shown(cur)}", higher_is_better=higher_is_better)
         if prev is not None:
             fact.text += f" ({pfy}: {shown(prev)})"
@@ -89,7 +89,7 @@ def facts(rep: CompanyReport) -> list[Fact]:
 
     for key, name in (("revenue", "Revenue from operations"), ("net_profit", "Net profit")):
         if f.get(key) is not None:
-            compare(name, f[key], p.figures.get(key) if p else None, crore, money=True)
+            compare(name, f[key], p.figures.get(key) if p else None, amount, as_money=True)
     for key, name in (("revenue_growth", "Change in revenue"), ("net_profit_growth", "Change in net profit")):
         if r.get(key) is not None:
             word = "increase" if r[key] >= 0 else "decrease"
@@ -103,7 +103,7 @@ def facts(rep: CompanyReport) -> list[Fact]:
         if r.get(key) is not None:
             compare(name, r[key], p.ratios.get(key) if p else None, fmt, higher_is_better=better)
     if r.get("free_cash_flow") is not None:
-        out.append(Fact(f"Free cash flow, {fy}: INR {crore(r['free_cash_flow'])} crore"))
+        out.append(Fact(f"Free cash flow, {fy}: {money(r['free_cash_flow'])}"))
     if r.get("piotroski_f") is not None:
         out.append(Fact(f"Piotroski F-score, {fy}: {r['piotroski_f']} out of 9"))
     for flag in y.red_flags:
@@ -186,7 +186,7 @@ def template(rep: CompanyReport) -> str:
     f, r = y.figures, y.ratios
     parts = []
     if f.get("revenue") is not None:
-        s = f"In FY{y.fiscal_year}, {rep.company} reported revenue from operations of INR {crore(f['revenue'])} crore"
+        s = f"In FY{y.fiscal_year}, {rep.company} reported revenue from operations of {money(f['revenue'])}"
         if r.get("revenue_growth") is not None:
             s += f", {'up' if r['revenue_growth'] >= 0 else 'down'} {pct(abs(r['revenue_growth']))} on FY{p.fiscal_year}"
         parts.append(s + ".")
@@ -195,7 +195,7 @@ def template(rep: CompanyReport) -> str:
         parts.append(f"Revenue from operations for FY{y.fiscal_year} failed a validation check and is left out, "
                      f"so measures based on it are not shown for that year.")
     if f.get("net_profit") is not None:
-        s = f"Net profit was INR {crore(f['net_profit'])} crore"
+        s = f"Net profit was {money(f['net_profit'])}"
         if r.get("net_margin") is not None:
             s += f", a net margin of {pct(r['net_margin'])}"
         parts.append(s + ".")
@@ -227,7 +227,7 @@ def _prompt(rep: CompanyReport, given: list[Fact]) -> list[dict]:
     lines = "\n".join(f"- {g.text}" for g in given)
     return [
         {"role": "system", "content":
-            "You write the summary paragraph of a financial analysis of an Indian listed company. "
+            "You write the summary paragraph of a financial analysis of a listed company. "
             "Use only the figures listed, written exactly as they are given. Do not calculate, round "
             "or convert any figure, and do not add figures that are not listed. Write one paragraph "
             "of five to seven sentences in plain prose: no headings, no lists, no investment advice. "
@@ -238,6 +238,11 @@ def _prompt(rep: CompanyReport, given: list[Fact]) -> list[dict]:
 
 
 def write(rep: CompanyReport, model: str | None = MODEL, min_sentences: int = 3) -> Summary:
+    with using(rep.money):
+        return _write(rep, model, min_sentences)
+
+
+def _write(rep: CompanyReport, model: str | None, min_sentences: int) -> Summary:
     given = facts(rep)
     if model:
         try:

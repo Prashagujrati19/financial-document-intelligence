@@ -185,7 +185,7 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
 
     @app.get("/api/analysis")
     async def analysis(scope: str = "consolidated", company: str | None = None) -> list[dict]:
-        """Figures (INR crore), ratios and red flags per company and fiscal year."""
+        """Figures (INR crore, or millions of the report currency), ratios and red flags per company and fiscal year."""
         if scope not in ("consolidated", "standalone"):
             raise HTTPException(422, "scope is consolidated or standalone")
         return [y.as_dict() for y in analyse(store, scope=scope) if company is None or y.company == company]
