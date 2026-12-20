@@ -16,11 +16,20 @@ All renderings of a table stay in the same split.
 
 Output: data/processed/extraction/{train,val,test,test_report}.jsonl, one chat
 example per line. test_report holds the test tables in annual-report layout.
+
+With --international the set also takes in the statements of US 10-K reports and
+European ESEF reports (finsight/extraction/ixbrl.py; downloaded by
+scripts/download_sec_filings.py and scripts/download_esef_filings.py), written to
+data/processed/extraction_v4 with the second prompt version. These are split by
+company as well: Tesla and seven other US companies, and about a tenth of the
+European companies, are held out entirely (test_intl.jsonl).
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
+import hashlib
 import json
 import random
 import sys
@@ -34,6 +43,7 @@ from finsight.config import DATA, PROCESSED  # noqa: E402
 from finsight.extraction.augment import comparative, report_style, variants  # noqa: E402
 from finsight.extraction.nse import build_examples  # noqa: E402
 from finsight.extraction.prompt import messages  # noqa: E402
+from finsight.extraction import ixbrl  # noqa: E402
 
 OUT = PROCESSED / "extraction"
 TEST_COMPANIES = {"ITC", "TITAN", "NTPC"}
@@ -43,8 +53,88 @@ EXTRA_RENDERINGS = 2
 COMPARATIVE_EXTRA_RENDERINGS = 2
 SEED = 7
 
+INTL_TEST_TICKERS = {"TSLA", "F", "KO", "PFE", "CAT", "XOM", "NFLX", "DUK"}
+INTL_VAL_TICKERS = {"GM", "HD"}
+MAX_PROMPT_CHARS = 9000   # about 3,000 tokens of table, leaving room for the reply within 3,840
+
+
+def esef_split(lei: str) -> str:
+    bucket = int(hashlib.md5(lei.encode()).hexdigest(), 16) % 10
+    return "test_intl" if bucket == 0 else "val" if bucket == 1 else "train"
+
+
+def international(version: int, keep=None) -> list[tuple[str, dict]]:
+    """(split, record) for every statement table of the downloaded 10-K and ESEF reports.
+
+    keep(company, name) -> bool limits the reports used."""
+    sources = []
+    sec = DATA / "raw" / "ixbrl" / "sec" / "manifest.csv"
+    if sec.exists():
+        for r in csv.DictReader(sec.open(encoding="utf-8")):
+            split = ("test_intl" if r["ticker"] in INTL_TEST_TICKERS
+                     else "val" if r["ticker"] in INTL_VAL_TICKERS else "train")
+            sources.append((split, "US", r["ticker"], r["file"], r["company"]))
+    esef = DATA / "raw" / "ixbrl" / "esef" / "manifest.csv"
+    if esef.exists():
+        for r in csv.DictReader(esef.open(encoding="utf-8")):
+            sources.append((esef_split(r["lei"]), r["country"], r["lei"], r["file"], r["company"]))
+
+    out, skipped, seen = [], Counter(), set()
+    for split, country, company, file, name in sources:
+        path = ROOT / file
+        if keep is not None and not keep(company, name):
+            continue
+        if not path.exists() or (company, Path(file).stem) in seen:
+            continue
+        seen.add((company, Path(file).stem))   # a company listed in two countries is filed under both
+        try:
+            examples = ixbrl.build_examples(path, source=file)
+        except Exception as e:  # a malformed report should not stop the build
+            print(f"  skipped {file}: {e}")
+            continue
+        if not examples:
+            skipped["no statement tables"] += 1
+        for ex in examples:
+            if len(ex.text) > MAX_PROMPT_CHARS:
+                skipped["too long"] += 1
+                continue
+            out.append((split, {
+                "id": f"{Path(file).stem}_{ex.statement}_{len(out)}",
+                "company": company, "country": country, "statement": ex.statement, "unit": ex.unit,
+                "messages": messages(ex.statement, ex.text, ex.target(), version=version),
+            }))
+    print(f"international: {len(sources)} reports, {len(out)} tables, skipped {dict(skipped)}")
+    return out
+
+
+def write_unseen() -> int:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from download_esef_filings import SKIP_NAME
+    out_dir = PROCESSED / "extraction_v4"
+    known = {json.loads(line)["company"] for name in ("train", "val")
+             for line in (out_dir / f"{name}.jsonl").open(encoding="utf-8")}
+    rows = [r for split, r in international(2, keep=lambda c, n: c not in known and not SKIP_NAME.search(n))]
+    with (out_dir / "test_unseen.jsonl").open("w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print(f"test_unseen {len(rows):>5} examples  companies {len({r['company'] for r in rows})}  "
+          f"countries {dict(Counter(r['country'] for r in rows))}")
+    return 0
+
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--international", action="store_true",
+                    help="add 10-K and ESEF statements and use the second prompt version")
+    ap.add_argument("--unseen", action="store_true",
+                    help="write extraction_v4/test_unseen.jsonl only: statements of every downloaded company "
+                         "that is in neither train.jsonl nor val.jsonl of extraction_v4 (reports downloaded "
+                         "after the training set was built); the other files are left as they are")
+    args = ap.parse_args()
+    if args.unseen:
+        return write_unseen()
+    version = 2 if args.international else 1
+    out_dir = PROCESSED / "extraction_v4" if args.international else OUT
     shuffle_rng = random.Random(SEED)
     manifest = [r for r in csv.DictReader((DATA / "raw" / "nse" / "manifest.csv").open(encoding="utf-8"))
                 if r["status"] == "ok"]
@@ -56,7 +146,7 @@ def main() -> int:
             "company": row["symbol"],
             "statement": ex.statement,
             "unit": ex.unit,
-            "messages": messages(ex.statement, ex.text, ex.target()),
+            "messages": messages(ex.statement, ex.text, ex.target(), version=version),
         })
 
     by_period: dict[tuple, dict[str, tuple]] = {}
@@ -96,13 +186,18 @@ def main() -> int:
                 add("test_report" if split == "test" else split, row, report_style(ex, rng), f"cmp{i}")
     print(f"comparative tables: {dict(n_comparative)}")
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    if args.international:
+        splits["test_intl"] = []
+        for split, record in international(version):
+            splits[split].append(record)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
     for name, rows in splits.items():
         shuffle_rng.shuffle(rows)
-        with (OUT / f"{name}.jsonl").open("w", encoding="utf-8") as f:
+        with (out_dir / f"{name}.jsonl").open("w", encoding="utf-8") as f:
             for r in rows:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
-        print(f"{name:<6}{len(rows):>6} examples  companies {len({r['company'] for r in rows}):>2}  "
+        print(f"{name:<11}{len(rows):>6} examples  companies {len({r['company'] for r in rows}):>2}  "
               f"{dict(Counter(r['statement'] for r in rows))}")
     return 0
 

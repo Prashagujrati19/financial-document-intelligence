@@ -7,6 +7,8 @@ __pycache__/
 # Data is downloaded, not versioned
 data/raw/annual_reports/
 data/raw/nse/*/
+data/raw/ixbrl/
+data/external_test/
 data/external/
 data/processed/
 data/gold/
