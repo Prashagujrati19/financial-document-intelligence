@@ -19,8 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from finsight.analysis.valuation import (  # noqa: E402
-    MULTIPLES, compare, fetch_quotes, latest_years, load_quotes, save_quotes, ticker, value_all,
+    MULTIPLES, compare, fetch_quotes, latest_years, load_quotes, save_peer_figures, save_quotes, ticker, value_all,
 )
+from finsight.config import PROCESSED  # noqa: E402
 from finsight.config import DATA  # noqa: E402
 from finsight.storage.db import Store  # noqa: E402
 
@@ -34,6 +35,8 @@ def main() -> int:
     args = ap.parse_args()
 
     years = latest_years(Store(args.db))
+    if (PROCESSED / "fundamentals.csv").exists():
+        save_peer_figures(years)
     quotes = load_quotes()
     if args.refresh:
         wanted = sorted({t for t in map(ticker, years) if t})

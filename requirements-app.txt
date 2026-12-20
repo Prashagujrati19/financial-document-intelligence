@@ -1,0 +1,18 @@
+# Runtime of the API and web page (the Docker image). Training and evaluation need
+# requirements.txt. torch is installed first, from the CPU index, in the Dockerfile.
+transformers>=5.0
+sentence-transformers
+pymupdf
+lxml
+rank-bm25
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+reportlab
+yfinance
+fastapi
+uvicorn
+python-multipart
+ollama

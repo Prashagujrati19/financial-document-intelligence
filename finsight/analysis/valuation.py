@@ -31,6 +31,11 @@ from finsight.config import ROOT
 from finsight.extraction.units import display_scale
 
 QUOTES = ROOT / "results" / "analysis" / "quotes.json"
+# the NSE companies' latest consolidated figures, kept with the results so valuation works
+# without the downloaded filings (a fresh clone, the Docker image)
+PEER_FIGURES = ROOT / "results" / "analysis" / "peer_figures.csv"
+PEER_FIELDS = ["revenue", "net_profit", "total_equity", "cash", "borrowings_non_current", "borrowings_current",
+               "operating_cash_flow", "capex", "ebitda"]
 
 # report companies (as stored) and NSE symbols -> Yahoo Finance ticker
 TICKERS = {
@@ -222,6 +227,8 @@ def latest_years(store=None, scope: str = "consolidated", fundamentals: Path | N
 
     out: dict[str, Latest] = {}
     fundamentals = fundamentals or PROCESSED / "fundamentals.csv"
+    if not fundamentals.exists():
+        fundamentals = PEER_FIGURES
     if fundamentals.exists():
         with fundamentals.open(encoding="utf-8") as f:
             for r in csv.DictReader(f):
@@ -239,6 +246,19 @@ def latest_years(store=None, scope: str = "consolidated", fundamentals: Path | N
             if any(not s.prior_year_column for s in y.sources.values()):
                 out[y.company] = Latest(y.company, y.fiscal_year, y.currency, y.figures, y.ratios.get("ebitda"))
     return out
+
+
+def save_peer_figures(years: dict[str, Latest], path: Path = PEER_FIGURES) -> None:
+    """The NSE companies' rows of `latest_years`, in the shape of fundamentals.csv."""
+    import csv
+
+    rows = [{"symbol": n, "scope": "consolidated", "fiscal_year": y.fiscal_year,
+             **{k: y.figures.get(k) for k in PEER_FIELDS}} for n, y in sorted(years.items()) if n.isupper()]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["symbol", "scope", "fiscal_year", *PEER_FIELDS])
+        w.writeheader()
+        w.writerows(rows)
 
 
 def value_all(years: dict[str, Latest], quotes: dict[str, Quote]) -> dict[str, Valuation]:

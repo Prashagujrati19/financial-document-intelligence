@@ -161,6 +161,22 @@ model is weak on these number-heavy reports. Questions whose answer is a stateme
 poorly by every method: the same figures appear on highlights pages, ten-year summaries and notes.
 These questions are routed to the classified statement pages and the extracted figures instead.
 
+## Run with Docker
+
+```bash
+docker compose up --build        # then open http://localhost:8000
+```
+
+Two services: `app` (the API and web page, built from the Dockerfile) and `ollama`. On first start
+the app downloads the page classifier and the v4 extractor from the GitHub releases
+([page-classifier-v1](https://github.com/Prashagujrati19/financial-document-intelligence/releases/tag/page-classifier-v1),
+[extractor-v4](https://github.com/Prashagujrati19/financial-document-intelligence/releases/tag/extractor-v4))
+into a volume, and the ollama service registers the extractor and pulls `qwen3.5:2b` for summaries
+and chat. The database and uploads are kept in the `data` volume. Upload a report under Reports;
+the companies, comparison, valuation and Ask views fill in as reports are processed. Without a GPU
+the models run on the CPU, which makes processing a report slow; the compose file has a commented
+block for an NVIDIA GPU.
+
 ## Setup
 
 Requirements: Python 3.12, an NVIDIA GPU with CUDA for local training of the smaller models, and
@@ -171,6 +187,9 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe torch torchvision --torch-backend=auto
 uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 ollama pull qwen3.5:2b
+
+# trained models from the GitHub releases: page classifier and extractor (registered in Ollama)
+python scripts/fetch_models.py
 
 # verify the environment
 .venv/Scripts/python.exe scripts/env_check.py

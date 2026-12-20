@@ -1,0 +1,39 @@
+# docker compose up --build    then open http://localhost:8000
+#
+# First start downloads the page classifier and the extractor (about 2.3 GB) from the
+# GitHub releases and pulls qwen3.5:2b (about 2.7 GB) into Ollama; later starts reuse
+# the volumes. Without a GPU the models run on the CPU, so a report takes much longer
+# to process. For an NVIDIA GPU, uncomment the deploy block of the ollama service.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    entrypoint: ["/bin/sh", "/setup/ollama-entrypoint.sh"]
+    volumes:
+      - ollama:/root/.ollama
+      - checkpoints:/models:ro
+      - ./docker/ollama-entrypoint.sh:/setup/ollama-entrypoint.sh:ro
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      FINSIGHT_EXTRACTOR: finsight-extractor-v4
+    volumes:
+      - checkpoints:/app/checkpoints
+      - data:/app/data
+    depends_on:
+      - ollama
+
+volumes:
+  ollama:
+  checkpoints:
+  data:
