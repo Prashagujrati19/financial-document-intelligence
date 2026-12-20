@@ -93,3 +93,55 @@ def test_bad_requests_are_rejected(tmp_path):
         assert _upload(client, b"%PDF-1.7", doc_id="../etc").status_code == 422
         assert client.get("/api/documents/NOPE").status_code == 404
         assert client.get("/api/jobs/nope").status_code == 404
+
+
+def test_jobs_are_listed_and_an_unfinished_one_is_failed_on_restart(tmp_path):
+    from finsight.storage.db import Store
+
+    store = Store(tmp_path / "test.db")
+    store.create_job("old", "OLD_FY2025")
+    store.close()
+    pdf = tmp_path / "report.pdf"
+    _pdf(pdf)
+    with _client(tmp_path) as client:
+        old = client.get("/api/jobs/old").json()
+        assert old["status"] == "failed" and "interrupted" in old["message"]
+        new = _upload(client, pdf.read_bytes()).json()["job_id"]
+        _wait(client, new)
+        assert [j["job_id"] for j in client.get("/api/jobs").json()] == [new, "old"]
+
+        status = client.get("/api/status").json()
+        assert status["documents"] == 1 and status["companies"] == 1
+        assert set(status) >= {"ollama", "extractor", "chat", "classifier", "embedder"}
+
+        pdf = client.get("/api/report", params={"company": "Test Ltd", "scope": "standalone", "inline": True})
+        assert pdf.headers["content-disposition"].startswith("inline")
+
+
+def test_chat_stream_reports_a_missing_company_as_an_event(tmp_path):
+    with _client(tmp_path) as client:
+        assert client.post("/api/chat/stream", json={"question": " "}).status_code == 422
+        body = client.post("/api/chat/stream", json={"question": "Revenue?", "company": "Nobody"}).text
+        assert body.startswith("data: ") and '"status": 404' in body
+
+
+def test_a_page_link_opens_the_pdf_at_its_pdf_page(tmp_path):
+    from finsight.storage.db import Store
+
+    pdf = tmp_path / "report.pdf"
+    _pdf(pdf)
+    with _client(tmp_path) as client:
+        _wait(client, _upload(client, pdf.read_bytes()).json()["job_id"])
+        resp = client.get("/api/documents/TEST_FY2026/page/3", follow_redirects=False)
+        assert resp.status_code == 307 and resp.headers["location"] == "/api/documents/TEST_FY2026/pdf#page=3"
+        assert client.get("/api/documents/TEST_FY2026/page/99", follow_redirects=False).status_code == 404
+
+    # a report stored before pages kept their PDF page: the map is read from the PDF once
+    store = Store(tmp_path / "test.db")
+    store.conn.execute("UPDATE pages SET pdf_page = NULL")
+    store.conn.commit()
+    store.close()
+    with _client(tmp_path) as client:
+        resp = client.get("/api/documents/TEST_FY2026/page/5", follow_redirects=False)
+        assert resp.headers["location"].endswith("#page=5")
+        assert all(p["pdf_page"] for p in client.get("/api/documents/TEST_FY2026/pages").json())

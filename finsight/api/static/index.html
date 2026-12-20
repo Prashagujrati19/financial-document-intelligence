@@ -4,120 +4,68 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FinSight</title>
-<link rel="stylesheet" href="style.css">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23fff'/%3E%3Crect x='3' y='9' width='2' height='4' fill='%230e0f11'/%3E%3Crect x='7' y='6' width='2' height='7' fill='%230e0f11'/%3E%3Crect x='11' y='3' width='2' height='10' fill='%230e0f11'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header>
-  <div class="brand">
-    <h1>FinSight</h1>
-    <p>Figures read from annual reports, each linked to the page it was taken from.</p>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="wordmark" href="#/">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>FinSight</span>
+    </a>
+    <button class="upload-button" id="upload-button" type="button">Process a report</button>
+    <input type="file" id="file-input" accept="application/pdf" multiple hidden>
+    <nav id="nav">
+      <a href="#/" data-route="home"><kbd>1</kbd>Overview</a>
+      <a href="#/company" data-route="company"><kbd>2</kbd>Companies</a>
+      <a href="#/compare" data-route="compare"><kbd>3</kbd>Compare</a>
+      <a href="#/ask" data-route="ask"><kbd>4</kbd>Ask the reports</a>
+      <a href="#/report" data-route="report"><kbd>5</kbd>PDF reports</a>
+      <a href="#/library" data-route="library"><kbd>6</kbd>Documents</a>
+    </nav>
+    <div class="system" id="system">
+      <div class="system-title">Running locally</div>
+      <ul id="system-list"><li class="muted">Checking models</li></ul>
+    </div>
+  </aside>
+
+  <main id="main">
+    <section class="view" id="view-home" hidden></section>
+    <section class="view" id="view-company" hidden></section>
+    <section class="view" id="view-compare" hidden></section>
+    <section class="view" id="view-ask" hidden></section>
+    <section class="view" id="view-report" hidden></section>
+    <section class="view" id="view-library" hidden></section>
+  </main>
+</div>
+
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <header>
+    <div>
+      <div class="drawer-title" id="drawer-title"></div>
+      <div class="drawer-sub" id="drawer-sub"></div>
+    </div>
+    <div class="drawer-actions">
+      <a id="drawer-open" target="_blank" class="btn ghost small">Open in a new tab</a>
+      <button id="drawer-close" class="btn ghost small" type="button" aria-label="Close">Close</button>
+    </div>
+  </header>
+  <blockquote id="drawer-quote" hidden></blockquote>
+  <div class="drawer-frame" id="drawer-frame"></div>
+</aside>
+
+<div class="dropzone-overlay" id="drop-overlay" hidden>
+  <div>
+    <div class="overlay-title">Drop annual reports</div>
+    <div class="overlay-sub">PDF files. Each is read, its statements found and their figures extracted on this machine.</div>
   </div>
-  <nav>
-    <button data-view="company" class="active">Companies</button>
-    <button data-view="compare">Compare</button>
-    <button data-view="chat">Ask</button>
-    <button data-view="reports">Reports</button>
-  </nav>
-</header>
-
-<main>
-  <!-- one company over time -->
-  <section id="view-company" class="view">
-    <div class="controls">
-      <div id="company-picker" class="segmented" role="group" aria-label="Company"></div>
-      <label class="inline">Statements
-        <select id="scope">
-          <option value="consolidated">Consolidated</option>
-          <option value="standalone">Standalone</option>
-        </select>
-      </label>
-      <a id="download-report" class="button" href="#">Download PDF report</a>
-      <span id="report-status" class="muted small"></span>
-    </div>
-    <p id="company-empty" class="muted" hidden>No processed reports yet. Upload one under Reports.</p>
-    <div id="company-body" hidden>
-      <div id="tiles" class="tiles"></div>
-      <div class="charts">
-        <figure><figcaption>Revenue from operations, <span class="unit">INR crore</span></figcaption><div id="chart-revenue" class="chart"></div></figure>
-        <figure><figcaption>Net profit, <span class="unit">INR crore</span></figcaption><div id="chart-profit" class="chart"></div></figure>
-      </div>
-      <h2>Key figures <span class="muted small unit">INR crore</span></h2>
-      <div class="table-wrap"><table id="figures"></table></div>
-      <p class="note">Each figure links to the report page it was read from. <span class="prior-mark">*</span> marks a
-        figure read from the prior-year column of the following year's report. Figures that failed a
-        validation check are not shown.</p>
-      <h2>Ratios</h2>
-      <div class="table-wrap"><table id="ratios"></table></div>
-      <h2>Valuation <span id="valuation-date" class="muted small"></span></h2>
-      <div id="valuation"></div>
-      <h2>Red flags</h2>
-      <div id="flags"></div>
-    </div>
-  </section>
-
-  <!-- companies side by side -->
-  <section id="view-compare" class="view" hidden>
-    <div class="controls">
-      <label class="inline">Statements
-        <select id="compare-scope">
-          <option value="consolidated">Consolidated</option>
-          <option value="standalone">Standalone</option>
-        </select>
-      </label>
-    </div>
-    <p class="note">Each company at its latest fiscal year with a report.</p>
-    <div class="table-wrap"><table id="compare"></table></div>
-  </section>
-
-  <!-- questions answered from the reports, with citations -->
-  <section id="view-chat" class="view" hidden>
-    <form id="chat-form" class="controls">
-      <select id="chat-company" aria-label="Company"><option value="">All companies</option></select>
-      <input id="chat-question" placeholder="What did the company say about electric vehicles?" autocomplete="off">
-      <button type="submit">Ask</button>
-    </form>
-    <p id="chat-status" class="muted small"></p>
-    <p class="note">Answers come from a local language model reading the reports' pages and the validated figures.
-      Every claim should carry a source number; numbers that appear in no source are flagged.</p>
-    <div id="chat-log"></div>
-  </section>
-
-  <!-- processed reports and upload -->
-  <section id="view-reports" class="view" hidden>
-    <h2>Process a report</h2>
-    <form id="upload">
-      <label>Annual report (PDF) <input type="file" name="file" accept="application/pdf" required></label>
-      <label>Document ID <input name="doc_id" placeholder="MSIL_FY2026" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}" required></label>
-      <label>Company <input name="company" placeholder="Maruti Suzuki" required></label>
-      <label>Fiscal year <input name="fiscal_year" type="number" min="1990" max="2100" value="2026" required></label>
-      <button type="submit">Upload</button>
-    </form>
-    <div id="job" hidden>
-      <div class="job-line"><span id="job-stage"></span><span id="job-message"></span></div>
-      <progress id="job-progress" max="1" value="0"></progress>
-    </div>
-
-    <h2>Reports</h2>
-    <table id="documents">
-      <thead><tr><th>Document</th><th>Company</th><th>Fiscal year</th><th class="num">Pages</th><th>Processed</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <p id="no-documents" class="muted" hidden>No reports processed yet.</p>
-
-    <section id="detail" hidden>
-      <h2 id="detail-title"></h2>
-      <p id="detail-summary" class="muted"></p>
-      <label class="inline"><input type="checkbox" id="show-flagged"> Show figures that failed a validation check</label>
-      <div id="statements"></div>
-      <h3>Validation issues</h3>
-      <ul id="issues"></ul>
-    </section>
-  </section>
-</main>
+</div>
 
 <div id="tooltip" role="tooltip" hidden></div>
-<script src="app.js"></script>
-<script src="analysis.js"></script>
-<script src="chat.js"></script>
+<div id="toasts" aria-live="polite"></div>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

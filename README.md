@@ -176,6 +176,25 @@ to 0.442 and recall@5 from 0.304 to 0.577 (`results/retrieval/embedder_finetune.
 with the fine-tuned model now edges past BM25 on MRR (0.399 against 0.384), but the difference is
 not significant on 82 questions.
 
+## Web page
+
+`uvicorn finsight.api.app:app` serves a single-page app at http://127.0.0.1:8000, plain JavaScript
+with no build step and no external fonts or scripts, so it works offline.
+
+- **Overview.** Drop one or more PDFs anywhere on the page. Company, fiscal year and document ID
+  are guessed from the file name and can be edited. Each report's progress is followed stage by
+  stage (read, classify, extract, check), with a map of its pages coloured by the classifier's
+  label and the statement being read highlighted.
+- **Companies and Compare.** Headline figures, charts, the figures by year, ratios, valuation
+  against peers, and red flags. Clicking any figure opens its source page in a side panel.
+- **Ask the reports.** Questions over all reports, one company, or one report. The answer streams
+  in as the model writes it. Numbered citations open the cited page, and numbers that appear in
+  no source are marked.
+- **PDF reports.** Builds the written analysis for a company, with the summary written by the
+  model or from a template, and shows it in the page for reading or download.
+- **Documents.** Where the statements sit in each report, the extracted statements, and which
+  validation checks failed.
+
 ## Run with Docker
 
 ```bash
@@ -243,13 +262,16 @@ python scripts/make_report.py --company "Maruti Suzuki"     # or --all; --no-mod
 # the PDF report and the web page read the saved prices
 python scripts/value_companies.py --refresh
 
-# API and web page (http://127.0.0.1:8000): companies, comparison, uploads, report download
+# API and web page (http://127.0.0.1:8000)
 uvicorn finsight.api.app:app
 #   POST /api/reports (multipart: file, doc_id, company, fiscal_year) -> job_id
-#   GET  /api/jobs/{job_id}, /api/documents, /api/documents/{doc_id}/facts | /issues | /pages | /pdf
-#   GET  /api/analysis?scope=consolidated, /api/report?company=...&scope=consolidated (PDF)
-#   GET  /api/valuation?company=...
-#   POST /api/chat {"question": ..., "company": ...} -> answer, cited pages, numbers found in no source
+#   GET  /api/jobs, /api/jobs/{job_id}, /api/status (which models are ready)
+#   GET  /api/documents, /api/documents/{doc_id}/facts | /issues | /pages | /pdf
+#   GET  /api/documents/{doc_id}/page/{page_no} -> the PDF opened at that page (spreads resolved)
+#   GET  /api/analysis?scope=consolidated, /api/valuation?company=...
+#   GET  /api/report?company=...&scope=consolidated&summary=model|template (PDF; inline=true to view)
+#   POST /api/chat {"question": ..., "company": ... | "doc_id": ...} -> answer, cited pages, numbers found in no source
+#   POST /api/chat/stream  the same answer as server-sent events, written as the model generates it
 
 # tests
 .venv/Scripts/python.exe -m pytest tests

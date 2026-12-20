@@ -44,3 +44,16 @@ def test_restart_of_numbering_is_kept():
     # An appended notice restarts at page 1.
     result = resolve_page_numbers([[452], [453], [1], [2], [3]])
     assert numbers(result) == [452, 453, 1, 2, 3]
+
+
+def test_pdf_page_map_counts_a_spread_as_two_pages(tmp_path):
+    import pymupdf
+
+    from finsight.parsing.pages import pdf_page_map
+
+    doc = pymupdf.open()
+    doc.new_page(width=595, height=842)       # portrait: one printed page
+    doc.new_page(width=1190, height=842)      # spread: two printed pages
+    doc.new_page(width=595, height=842)
+    doc.save(tmp_path / "spread.pdf")
+    assert pdf_page_map(tmp_path / "spread.pdf") == [1, 2, 2, 3]

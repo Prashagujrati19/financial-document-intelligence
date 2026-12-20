@@ -149,6 +149,13 @@ def _repair_outliers(resolved: list[tuple[int | None, str]]) -> list[tuple[int |
     return out
 
 
+def pdf_page_map(pdf_path) -> list[int]:
+    """The PDF page of each printed page, in order: the page numbering of extract_pages
+    without reading any text."""
+    with pymupdf.open(pdf_path) as doc:
+        return [i for i, page in enumerate(doc, start=1) for _ in split_rects(page)]
+
+
 def extract_pages(pdf_path, doc_id: str) -> list[Page]:
     """Read a PDF into printed pages with text and printed page numbers."""
     doc = pymupdf.open(pdf_path)

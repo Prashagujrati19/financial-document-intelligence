@@ -23,6 +23,7 @@ import os
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Iterator
 
 import numpy as np
 
@@ -36,6 +37,7 @@ TUNED_EMBEDDER = ROOT / "checkpoints" / "bge-small-finsight"
 EMBEDDER = str(TUNED_EMBEDDER) if TUNED_EMBEDDER.exists() else DEFAULT_EMBEDDER
 VECTORS = PROCESSED / "vectors"
 TOP_K = 6
+OPTIONS = {"temperature": 0, "num_predict": 400, "num_ctx": 8192}
 FIGURE_YEARS = 2       # latest years of figures given for a numeric question
 FIGURE_METRICS = ["revenue", "net_profit", "profit_before_tax", "total_assets", "total_equity",
                   "operating_cash_flow", "capex", "cash", "borrowings_non_current", "borrowings_current"]
@@ -151,16 +153,19 @@ class Chat:
         return self._index
 
     # ------------------------------------------------------------------ sources
-    def _figures(self, company: str, doc_pages: dict, years: int = FIGURE_YEARS) -> list[Citation]:
+    def _figures(self, company: str, doc_pages: dict, years: int = FIGURE_YEARS,
+                 only: set[str] | None = None) -> list[Citation]:
         """The company's validated figures for its latest years, one source per statement page
-        (consolidated first), then the ratios computed from them."""
+        (consolidated first), then the ratios computed from them. With `only`, just the figures
+        read from those documents."""
         from finsight.analysis.reports import analyse
         from finsight.report.charts import fmt
         from finsight.report.money import for_currency, using
 
         out = []
         for scope in ("consolidated", "standalone"):
-            rows = sorted((y for y in analyse(self.store, scope=scope) if y.company == company and y.figures),
+            rows = sorted((y for y in analyse(self.store, scope=scope) if y.company == company and y.figures
+                           and (only is None or any(s.doc_id in only for s in y.sources.values()))),
                           key=lambda y: y.fiscal_year)[-years:]
             for y in reversed(rows):
                 money = for_currency(y.currency)
@@ -170,6 +175,8 @@ class Chat:
                         if y.figures.get(m) is None:
                             continue
                         src = y.sources[m]
+                        if only is not None and src.doc_id not in only:
+                            continue
                         pages.setdefault((src.doc_id, src.page_nos[0]), []).append(
                             f"{m.replace('_', ' ')} {money.amount(y.figures[m])}")
                     head = f"{company}, FY{y.fiscal_year}, {scope} statements"
@@ -185,10 +192,14 @@ class Chat:
                                             f"{head}, ratios computed by FinSight: " + "; ".join(ratios)))
         return out
 
-    def sources(self, question: str, company: str | None = None, k: int = TOP_K) -> list[Citation]:
-        docs = [d for d in self.store.documents() if company is None or d["company"] == company]
-        if company is not None and not docs:
-            raise LookupError(f"no reports for {company!r}")
+    def sources(self, question: str, company: str | None = None, k: int = TOP_K,
+                doc_id: str | None = None) -> list[Citation]:
+        docs = [d for d in self.store.documents()
+                if (company is None or d["company"] == company) and (doc_id is None or d["doc_id"] == doc_id)]
+        if (company is not None or doc_id is not None) and not docs:
+            raise LookupError(f"no reports for {doc_id or company!r}")
+        if doc_id is not None:
+            company = docs[0]["company"]
         index = self.index()
         found = index.search(question, k=k, doc_ids={d["doc_id"] for d in docs})
         out = [Citation(0, "page", c.doc_id, c.page_no, c.printed_page, c.text) for c in found]
@@ -196,30 +207,54 @@ class Chat:
                                              r"return|ratio|borrow|income|earn", question, re.I):
             doc_pages = {d["doc_id"]: {p["page_no"]: p["printed_page"] for p in self.store.pages(d["doc_id"])}
                          for d in docs}
-            out = self._figures(company, doc_pages) + out
+            out = self._figures(company, doc_pages, only={doc_id} if doc_id else None) + out
         for i, c in enumerate(out, 1):
             c.n = i
         return out
 
     # ------------------------------------------------------------------ answer
-    def ask(self, question: str, company: str | None = None, k: int = TOP_K) -> Answer:
-        import ollama
-
-        given = self.sources(question, company, k)
+    def _messages(self, question: str, given: list[Citation]) -> list[dict]:
         block = "\n\n".join(f"[{c.n}] ({c.doc_id.replace('_', ' ')}, page {c.printed_page or c.page_no}) {c.text}"
                             for c in given)
-        resp = ollama.chat(model=self.model, think=False,
-                           messages=[{"role": "user", "content": PROMPT.format(sources=block, question=question)}],
-                           options={"temperature": 0, "num_predict": 400, "num_ctx": 8192})
-        text = resp["message"]["content"].strip()
+        return [{"role": "user", "content": PROMPT.format(sources=block, question=question)}]
+
+    def _finish(self, text: str, given: list[Citation]) -> Answer:
+        """Drop citations of sources that were not given and check the answer's numbers."""
+        text = text.strip()
         by_n = {c.n: c for c in given}
 
-        def keep(m: re.Match) -> str:   # drop citations of sources that were not given
+        def keep(m: re.Match) -> str:
             ns = [int(x) for x in m.group(1).split(",") if int(x) in by_n]
             return f"[{', '.join(map(str, ns))}]" if ns else ""
         text = re.sub(r"\s+([.,;])", r"\1", CITE.sub(keep, text))
         text = re.sub(r"\n\s*(\[[\d, ]+\]\s*)+$", "", text).strip()   # a citation left on its own line
         cited = sorted({int(x) for m in CITE.finditer(text) for x in m.group(1).split(",")})
-        years = {d["fiscal_year"] for d in self.store.documents()} | {d["fiscal_year"] - 1 for d in self.store.documents()}
+        docs = self.store.documents()
+        years = {d["fiscal_year"] for d in docs} | {d["fiscal_year"] - 1 for d in docs}
         return Answer(text, [by_n[n] for n in cited], given,
                       unsupported_numbers(text, [c.text for c in given], years), self.model)
+
+    def ask(self, question: str, company: str | None = None, k: int = TOP_K,
+            doc_id: str | None = None) -> Answer:
+        import ollama
+
+        given = self.sources(question, company, k, doc_id)
+        resp = ollama.chat(model=self.model, think=False, messages=self._messages(question, given), options=OPTIONS)
+        return self._finish(resp["message"]["content"], given)
+
+    def stream(self, question: str, company: str | None = None, k: int = TOP_K,
+               doc_id: str | None = None) -> Iterator[dict]:
+        """The answer as events: the sources first, then the text as the model writes it,
+        then the checked answer (the same as ask returns)."""
+        import ollama
+
+        given = self.sources(question, company, k, doc_id)
+        yield {"event": "sources", "sources": [asdict(c) for c in given]}
+        parts = []
+        for chunk in ollama.chat(model=self.model, think=False, messages=self._messages(question, given),
+                                 options=OPTIONS, stream=True):
+            piece = chunk["message"]["content"]
+            if piece:
+                parts.append(piece)
+                yield {"event": "token", "text": piece}
+        yield {"event": "answer"} | self._finish("".join(parts), given).as_dict()

@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS pages (
     label         TEXT,
     confidence    REAL,
     text          TEXT,
+    pdf_page      INTEGER,                -- page of the PDF file (a spread holds two printed pages)
     PRIMARY KEY (doc_id, page_no)
 );
 CREATE TABLE IF NOT EXISTS statements (
@@ -99,10 +100,14 @@ class Store:
         self._migrate()
 
     def _migrate(self) -> None:
-        """Databases written before figures carried their currency or pages their text."""
-        if "text" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(pages)")}:
+        """Databases written before figures carried their currency or pages their text and PDF page."""
+        page_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(pages)")}
+        if "text" not in page_cols:
             with self.conn:
                 self.conn.execute("ALTER TABLE pages ADD COLUMN text TEXT")
+        if "pdf_page" not in page_cols:
+            with self.conn:
+                self.conn.execute("ALTER TABLE pages ADD COLUMN pdf_page INTEGER")
         cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(facts)")}
         if "amount" not in cols:
             with self.conn:
@@ -122,9 +127,10 @@ class Store:
             self.conn.execute("INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?)",
                               (doc_id, company, fiscal_year, source_path, len(pages), _now()))
             self.conn.executemany(
-                "INSERT INTO pages (doc_id, page_no, printed_page, label, confidence, text) VALUES (?, ?, ?, ?, ?, ?)",
-                [(doc_id, p["page_no"], p.get("printed_page"), p.get("label"), p.get("confidence"), p.get("text"))
-                 for p in pages])
+                "INSERT INTO pages (doc_id, page_no, printed_page, label, confidence, text, pdf_page) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(doc_id, p["page_no"], p.get("printed_page"), p.get("label"), p.get("confidence"), p.get("text"),
+                  p.get("pdf_page")) for p in pages])
 
     def add_statement(self, doc_id: str, statement: str, scope: str, page_nos: list[int],
                       prediction: dict | None, raw_output: str, model: str, issues: list) -> int:
@@ -192,8 +198,15 @@ class Store:
         return dict(row) if row else None
 
     def pages(self, doc_id: str) -> list[dict]:
-        sql = "SELECT page_no, printed_page, label, confidence FROM pages WHERE doc_id = ? ORDER BY page_no"
+        sql = "SELECT page_no, printed_page, label, confidence, pdf_page FROM pages WHERE doc_id = ? ORDER BY page_no"
         return [dict(r) for r in self.conn.execute(sql, (doc_id,))]
+
+    def set_pdf_pages(self, doc_id: str, pdf_pages: list[int]) -> None:
+        """The PDF page of each of a document's pages, in page order (for reports stored before
+        pages kept it)."""
+        with self.conn:
+            self.conn.executemany("UPDATE pages SET pdf_page = ? WHERE doc_id = ? AND page_no = ?",
+                                  [(p, doc_id, n) for n, p in enumerate(pdf_pages, start=1)])
 
     def page_texts(self, doc_id: str) -> list[dict]:
         """Page text for retrieval; empty text for reports stored before pages kept it."""
@@ -255,3 +268,15 @@ class Store:
     def job(self, job_id: str) -> dict | None:
         row = self.conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
         return dict(row) if row else None
+
+    def jobs(self, limit: int = 20) -> list[dict]:
+        """The most recent jobs, newest first."""
+        rows = self.conn.execute("SELECT * FROM jobs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
+
+    def interrupt_jobs(self) -> int:
+        """Mark jobs left queued or running by a stopped server as failed. Returns how many."""
+        with self.conn:
+            cur = self.conn.execute("UPDATE jobs SET status = 'failed', message = 'interrupted: the server stopped', "
+                                    "updated_at = ? WHERE status IN ('queued', 'running')", (_now(),))
+        return cur.rowcount

@@ -13,8 +13,13 @@ available immediately and the API starts without a GPU or Ollama.
 
 from __future__ import annotations
 
+import asyncio
+import json
+import os
 import re
 import threading
+import urllib.request
+from urllib.parse import quote
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -22,13 +27,13 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from finsight.analysis.reports import analyse
 from finsight.analysis.valuation import compare, latest_years, load_quotes, value_all
-from finsight.config import DATA
+from finsight.config import DATA, EXTRACTOR_MODEL, ROOT
 from finsight.extraction.nse import METRICS
 from finsight.pipeline import Classifier, Extractor, run
 from finsight.report.data import gather
@@ -95,9 +100,22 @@ class Worker:
         self._pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _ollama_models() -> list[str] | None:
+    """The models the Ollama server has, or None when it does not answer."""
+    host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+    if not host.startswith("http"):
+        host = f"http://{host}"
+    try:
+        with urllib.request.urlopen(f"{host.rstrip('/')}/api/tags", timeout=2) as resp:
+            return [m["name"] for m in json.load(resp)["models"]]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 class Question(BaseModel):
     question: str
     company: str | None = None
+    doc_id: str | None = None
 
 
 def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | str = DATA / "uploads",
@@ -113,6 +131,8 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
     # Request handlers are all `async def`, so they run one at a time on the event
     # loop and can share this connection; the job thread opens its own.
     store = Store(db_path)
+    if submit is None:
+        store.interrupt_jobs()     # jobs of an earlier run of this server will not finish
     worker = Worker(db_path, classifier, extractor)
     chat_state: dict = {}            # the chat index, built on the first question
     chat_lock = threading.Lock()
@@ -136,6 +156,25 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
     @app.get("/api/health")
     async def health() -> dict:
         return {"status": "ok", "documents": len(store.documents())}
+
+    @app.get("/api/status")
+    async def status() -> dict:
+        """What is ready to use: the Ollama models, the page classifier and the search embedder."""
+        from finsight.chat import EMBEDDER, MODEL as CHAT_MODEL
+
+        have = await asyncio.to_thread(_ollama_models)
+
+        def ready(name: str) -> bool:
+            return have is not None and (name in have or f"{name}:latest" in have)
+        docs = store.documents()
+        return {"documents": len(docs), "companies": len({d["company"] for d in docs}),
+                "ollama": have is not None,
+                "extractor": {"name": EXTRACTOR_MODEL, "ready": ready(EXTRACTOR_MODEL)},
+                "chat": {"name": CHAT_MODEL, "ready": ready(CHAT_MODEL)},
+                "summary": {"name": summary_model, "ready": summary_model is not None and ready(summary_model)},
+                "classifier": {"name": "page_classifier_distilbert",
+                               "ready": (ROOT / "checkpoints" / "page_classifier_distilbert").exists()},
+                "embedder": {"name": Path(EMBEDDER).name, "tuned": Path(EMBEDDER).exists()}}
 
     @app.get("/api/documents")
     async def documents() -> list[dict]:
@@ -175,6 +214,24 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
         if not path or not Path(path).is_file():
             raise HTTPException(404, "source PDF not available")
         return FileResponse(path, media_type="application/pdf")
+
+    @app.get("/api/documents/{doc_id}/page/{page_no}")
+    async def source_page(doc_id: str, page_no: int) -> RedirectResponse:
+        """The source PDF opened at one of the document's pages. Page numbers count printed
+        pages, and a two-page spread is one PDF page, so the PDF page is looked up."""
+        from finsight.parsing.pages import pdf_page_map
+
+        path = _document(doc_id).get("source_path")
+        if not path or not Path(path).is_file():
+            raise HTTPException(404, "source PDF not available")
+        rows = store.pages(doc_id)
+        if any(r["pdf_page"] is None for r in rows):   # stored before pages kept their PDF page
+            store.set_pdf_pages(doc_id, await asyncio.to_thread(pdf_page_map, path))
+            rows = store.pages(doc_id)
+        found = next((r["pdf_page"] for r in rows if r["page_no"] == page_no), None)
+        if found is None:
+            raise HTTPException(404, f"no page {page_no} in {doc_id!r}")
+        return RedirectResponse(f"/api/documents/{quote(doc_id)}/pdf#page={found}", status_code=307)
 
     @app.post("/api/reports", status_code=202)
     async def upload_report(file: UploadFile = File(...), doc_id: str = Form(...), company: str = Form(...),
@@ -230,14 +287,40 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
             if "chat" not in chat_state:
                 chat_state["chat"] = Chat(Store(db_path))
             try:
-                return chat_state["chat"].ask(q.question.strip(), q.company or None).as_dict()
+                return chat_state["chat"].ask(q.question.strip(), q.company or None, doc_id=q.doc_id or None).as_dict()
             except LookupError as exc:
                 raise HTTPException(404, str(exc)) from exc
             except Exception as exc:  # no Ollama, or the model is not pulled
                 raise HTTPException(503, f"the chat model is not available: {exc}") from exc
 
+    @app.post("/api/chat/stream")
+    def chat_stream(q: Question) -> StreamingResponse:
+        """The same answer as /api/chat as server-sent events: the sources, the text as the model
+        writes it, then the checked answer. An error arrives as an event with a status."""
+        from finsight.chat import Chat
+
+        if not q.question.strip():
+            raise HTTPException(422, "question is empty")
+
+        def events():
+            with chat_lock:
+                if "chat" not in chat_state:
+                    chat_state["chat"] = Chat(Store(db_path))
+                try:
+                    for ev in chat_state["chat"].stream(q.question.strip(), q.company or None,
+                                                        doc_id=q.doc_id or None):
+                        yield f"data: {json.dumps(ev)}\n\n"
+                except LookupError as exc:
+                    yield f"data: {json.dumps({'event': 'error', 'status': 404, 'detail': str(exc)})}\n\n"
+                except Exception as exc:  # no Ollama, or the model is not pulled
+                    detail = f"the chat model is not available: {exc}"
+                    yield f"data: {json.dumps({'event': 'error', 'status': 503, 'detail': detail})}\n\n"
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     @app.get("/api/report")
-    def report_pdf(company: str, scope: str = "consolidated", summary: str = "model") -> Response:
+    def report_pdf(company: str, scope: str = "consolidated", summary: str = "model",
+                   inline: bool = False) -> Response:
         """The PDF analysis report for one company. Runs in a worker thread with its own
         connection, because writing the summary takes the language model several seconds."""
         if scope not in ("consolidated", "standalone") or summary not in ("model", "template"):
@@ -253,7 +336,12 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
             own.close()
         name = re.sub(r"[^A-Za-z0-9]+", "_", company).strip("_")
         return Response(pdf, media_type="application/pdf",
-                        headers={"Content-Disposition": f'attachment; filename="{name}_{scope}.pdf"'})
+                        headers={"Content-Disposition":
+                                 f'{"inline" if inline else "attachment"}; filename="{name}_{scope}.pdf"'})
+
+    @app.get("/api/jobs")
+    async def jobs(limit: int = 20) -> list[dict]:
+        return store.jobs(max(1, min(limit, 100)))
 
     @app.get("/api/jobs/{job_id}")
     async def job(job_id: str) -> dict:
