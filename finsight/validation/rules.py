@@ -13,6 +13,22 @@ from dataclasses import dataclass
 REL_TOL = 0.002   # 0.2% of the larger side
 ABS_TOL = 2.0     # two units of the printed figure
 EXTRA_INCOME = 0.03  # total income may exceed revenue + other income by this share
+MEZZANINE = 0.03     # total assets may exceed equity + liabilities by this share
+# Balance-sheet amounts that are never negative; some IFRS balance sheets print
+# liabilities in brackets, which only says they are deducted in the net-assets layout.
+BRACKETED_LIABILITIES = ("current_liabilities", "total_liabilities", "borrowings_current", "borrowings_non_current")
+# Pairs of lines that can legitimately carry the same figure.
+SAME_FIGURE_OK = {frozenset(p) for p in [
+    ("revenue_from_operations", "total_income"), ("profit_before_tax", "net_profit"),
+    ("current_liabilities", "total_liabilities"), ("current_assets", "total_assets"),
+    ("cash_and_cash_equivalents", "current_assets"), ("borrowings_current", "current_liabilities"),
+    ("borrowings_non_current", "total_liabilities"), ("revenue_from_operations", "gross_profit"),
+    ("operating_income", "profit_before_tax"), ("total_expenses", "cost_of_revenue"),
+    # liabilities read from the total equity and liabilities line: the balance-sheet rule
+    # holds back the liabilities figure alone
+    ("total_assets", "total_liabilities"),
+]}
+MIN_DUPLICATE = 100.0  # small figures (a nil line, a rounding) coincide by chance
 
 
 @dataclass
@@ -36,7 +52,9 @@ def check_balance_sheet(v: dict) -> list[Issue]:
     ta, eq, tl = _get(v, "total_assets"), _get(v, "total_equity"), _get(v, "total_liabilities")
     cl = _get(v, "current_liabilities")
     liabilities_misread = False
-    if None not in (ta, eq, tl) and not _close(ta, eq + tl):
+    # US balance sheets print redeemable non-controlling interests and other mezzanine
+    # equity between liabilities and equity, so assets may exceed the two by a little.
+    if None not in (ta, eq, tl) and not _close(ta, eq + tl) and not (eq + tl < ta <= (eq + tl) * (1 + MEZZANINE)):
         # Most Indian balance sheets print no "Total liabilities" line. The model then
         # returns a neighbouring total in its place; when it is recognisably one of
         # these, only total liabilities is held back.
@@ -96,11 +114,35 @@ def check_profit_loss(v: dict) -> list[Issue]:
     return issues
 
 
+def check_duplicates(v: dict) -> list[Issue]:
+    """One figure under two metrics: a line read twice, in place of a line the statement lacks."""
+    issues, seen = [], {}
+    for m, x in v.items():
+        if not isinstance(x, (int, float)) or isinstance(x, bool) or abs(x) < MIN_DUPLICATE:
+            continue
+        for other in seen.get(x, []):
+            if frozenset((m, other)) not in SAME_FIGURE_OK:
+                issues.append(Issue("same_figure_twice", (other, m), f"{other} and {m} are both {x:,.2f}"))
+        seen.setdefault(x, []).append(m)
+    return issues
+
+
 def check(statement: str, values: dict) -> list[Issue]:
     """Issues for one column of one statement. The two cash-flow metrics extracted
     (operating cash flow, capex) share no identity, so cash flow has no checks."""
     rules = {"balance_sheet": check_balance_sheet, "profit_loss": check_profit_loss}
-    return rules[statement](values) if statement in rules else []
+    return (rules[statement](values) if statement in rules else []) + check_duplicates(values)
+
+
+def normalise_signs(statement: str, values: dict) -> dict:
+    """Bracketed liabilities on a balance sheet made positive; everything else as printed."""
+    if statement != "balance_sheet":
+        return values
+    out = dict(values)
+    for m in BRACKETED_LIABILITIES:
+        if isinstance(out.get(m), list):
+            out[m] = [abs(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else x for x in out[m]]
+    return out
 
 
 # Flows that are positive in any period and accumulate over the year.
