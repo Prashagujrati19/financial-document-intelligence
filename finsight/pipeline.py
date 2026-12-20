@@ -92,7 +92,7 @@ def run(pdf_path: Path | str, doc_id: str, company: str, fiscal_year: int, store
     texts = {p.page_no: p.text for p in pages}
     labels = apply_headings(texts, {p.page_no: label for p, (label, _) in zip(pages, predictions)})
     page_rows = [{"page_no": p.page_no, "printed_page": p.printed_page, "label": labels[p.page_no],
-                  "confidence": conf} for p, (_, conf) in zip(pages, predictions)]
+                  "confidence": conf, "text": p.text} for p, (_, conf) in zip(pages, predictions)]
     store.replace_document(doc_id, company, fiscal_year, str(pdf_path), page_rows)
     timings["classify"] = time.time() - t
 

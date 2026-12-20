@@ -109,3 +109,13 @@ a.button { display: inline-block; padding: 5px 14px; border: 1px solid var(--acc
 a.button.busy { opacity: .6; cursor: progress; }
 #valuation tr.own td { background: #eef4fc; }
 #valuation tr.median td { font-weight: 600; }
+
+#chat-form { gap: 8px; }
+#chat-question { flex: 1; min-width: 280px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; }
+.exchange { border-bottom: 1px solid var(--line); padding: 10px 0 14px; }
+.exchange .question { font-weight: 600; margin: 0 0 6px; }
+.exchange .answer { margin: 0 0 8px; line-height: 1.5; }
+.exchange .warning { color: var(--flag); font-size: 13px; }
+.citations { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.citations li { margin-bottom: 6px; }
+.citations .quote { color: var(--muted); font-size: 12px; margin-top: 2px; }

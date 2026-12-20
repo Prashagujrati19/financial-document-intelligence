@@ -24,6 +24,7 @@ from typing import Callable
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from finsight.analysis.reports import analyse
 from finsight.analysis.valuation import compare, latest_years, load_quotes, value_all
@@ -94,6 +95,11 @@ class Worker:
         self._pool.shutdown(wait=False, cancel_futures=True)
 
 
+class Question(BaseModel):
+    question: str
+    company: str | None = None
+
+
 def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | str = DATA / "uploads",
                classifier: Callable[[], Classifier] = _default_classifier,
                extractor: Callable[[], Extractor] = _default_extractor,
@@ -103,6 +109,8 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
     # loop and can share this connection; the job thread opens its own.
     store = Store(db_path)
     worker = Worker(db_path, classifier, extractor)
+    chat_state: dict = {}            # the chat index, built on the first question
+    chat_lock = threading.Lock()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -204,6 +212,24 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
                 "peers": [vals[p].as_dict() for p in rel.peers] if rel else [],
                 "median": rel.median if rel else {}, "premium": rel.premium if rel else {},
                 "implied_price": rel.implied_price if rel else {}}
+
+    @app.post("/api/chat")
+    def chat(q: Question) -> dict:
+        """Answer a question from the reports with page citations. Runs in a worker thread with its
+        own connection; the first question builds the search index (embeddings are cached on disk)."""
+        from finsight.chat import Chat
+
+        if not q.question.strip():
+            raise HTTPException(422, "question is empty")
+        with chat_lock:
+            if "chat" not in chat_state:
+                chat_state["chat"] = Chat(Store(db_path))
+            try:
+                return chat_state["chat"].ask(q.question.strip(), q.company or None).as_dict()
+            except LookupError as exc:
+                raise HTTPException(404, str(exc)) from exc
+            except Exception as exc:  # no Ollama, or the model is not pulled
+                raise HTTPException(503, f"the chat model is not available: {exc}") from exc
 
     @app.get("/api/report")
     def report_pdf(company: str, scope: str = "consolidated", summary: str = "model") -> Response:

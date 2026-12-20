@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS pages (
     printed_page  INTEGER,
     label         TEXT,
     confidence    REAL,
+    text          TEXT,
     PRIMARY KEY (doc_id, page_no)
 );
 CREATE TABLE IF NOT EXISTS statements (
@@ -98,7 +99,10 @@ class Store:
         self._migrate()
 
     def _migrate(self) -> None:
-        """Databases written before figures carried their currency."""
+        """Databases written before figures carried their currency or pages their text."""
+        if "text" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(pages)")}:
+            with self.conn:
+                self.conn.execute("ALTER TABLE pages ADD COLUMN text TEXT")
         cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(facts)")}
         if "amount" not in cols:
             with self.conn:
@@ -118,8 +122,8 @@ class Store:
             self.conn.execute("INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?)",
                               (doc_id, company, fiscal_year, source_path, len(pages), _now()))
             self.conn.executemany(
-                "INSERT INTO pages VALUES (?, ?, ?, ?, ?)",
-                [(doc_id, p["page_no"], p.get("printed_page"), p.get("label"), p.get("confidence"))
+                "INSERT INTO pages (doc_id, page_no, printed_page, label, confidence, text) VALUES (?, ?, ?, ?, ?, ?)",
+                [(doc_id, p["page_no"], p.get("printed_page"), p.get("label"), p.get("confidence"), p.get("text"))
                  for p in pages])
 
     def add_statement(self, doc_id: str, statement: str, scope: str, page_nos: list[int],
@@ -189,6 +193,11 @@ class Store:
 
     def pages(self, doc_id: str) -> list[dict]:
         sql = "SELECT page_no, printed_page, label, confidence FROM pages WHERE doc_id = ? ORDER BY page_no"
+        return [dict(r) for r in self.conn.execute(sql, (doc_id,))]
+
+    def page_texts(self, doc_id: str) -> list[dict]:
+        """Page text for retrieval; empty text for reports stored before pages kept it."""
+        sql = "SELECT doc_id, page_no, printed_page, COALESCE(text, '') AS text FROM pages WHERE doc_id = ? ORDER BY page_no"
         return [dict(r) for r in self.conn.execute(sql, (doc_id,))]
 
     def statements(self, doc_id: str) -> list[dict]:

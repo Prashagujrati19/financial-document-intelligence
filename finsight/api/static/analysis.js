@@ -276,7 +276,7 @@ async function loadCompare() {
 }
 
 // ---------------------------------------------------------------- navigation
-const views = { company: loadAnalysis, compare: loadCompare, reports: loadDocuments };
+const views = { company: loadAnalysis, compare: loadCompare, reports: loadDocuments, chat: () => {} };
 document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("nav button").forEach((o) => o.classList.toggle("active", o === b));
   document.querySelectorAll(".view").forEach((v) => { v.hidden = v.id !== `view-${b.dataset.view}`; });

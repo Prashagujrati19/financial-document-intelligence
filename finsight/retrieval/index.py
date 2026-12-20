@@ -62,14 +62,18 @@ def rrf(rankings: list[list[int]], k: int = RRF_K) -> list[int]:
 
 class HybridIndex:
     def __init__(self, chunks: list[Chunk], embedder: str = DEFAULT_EMBEDDER, device: str | None = None,
-                 qdrant_path: Path | None = None, collection: str = "pages"):
+                 qdrant_path: Path | None = None, collection: str = "pages", vectors: np.ndarray | None = None,
+                 model=None):
+        """vectors: precomputed chunk vectors, in chunk order; model: an already loaded embedder."""
         from sentence_transformers import SentenceTransformer
 
         self.chunks = chunks
         self.bm25 = BM25Okapi([tokenize(c.text) for c in chunks])
-        self.model = SentenceTransformer(embedder, device=device)
-        self.vectors = self.model.encode([c.text for c in chunks], batch_size=64, normalize_embeddings=True,
-                                         show_progress_bar=False, convert_to_numpy=True)
+        self.model = model or SentenceTransformer(embedder, device=device)
+        if vectors is None:
+            vectors = self.model.encode([c.text for c in chunks], batch_size=64, normalize_embeddings=True,
+                                        show_progress_bar=False, convert_to_numpy=True)
+        self.vectors = vectors
         self.qdrant = None
         if qdrant_path is not None:
             self._store(qdrant_path, collection)

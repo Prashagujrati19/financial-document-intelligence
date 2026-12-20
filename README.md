@@ -27,11 +27,16 @@ Annual report PDFs
   -> Validate         assets = liabilities + equity, components <= totals, cross-year consistency
   -> Store & search   SQLite (figures + page refs), Qdrant (text), BM25 + dense hybrid retrieval
   -> Analyse          ratios, DuPont, Altman Z, Piotroski F, red flags, peer statistics, valuation
-  -> Report & chat    HTML report with charts and citations; chat with tool calls
+  -> Report & chat    PDF report and web page, figures linked to pages; chat with page citations
 ```
 
 Design principle: the model **extracts** and **explains**; it never performs arithmetic. All
 calculations are deterministic Python, and every reported figure carries its source page.
+
+In chat, a local model (Qwen3.5-2B by default, `FINSIGHT_CHAT_MODEL` to change it) answers from
+the retrieved page passages and the company's validated figures, citing each by number. Citations
+of sources it was not given are removed, and any number in the answer that appears in no source is
+shown as unsupported, which catches the sums and conversions a small model gets wrong.
 
 Everything runs locally on open-weight models. No paid API is required.
 
@@ -198,6 +203,7 @@ uvicorn finsight.api.app:app
 #   GET  /api/jobs/{job_id}, /api/documents, /api/documents/{doc_id}/facts | /issues | /pages | /pdf
 #   GET  /api/analysis?scope=consolidated, /api/report?company=...&scope=consolidated (PDF)
 #   GET  /api/valuation?company=...
+#   POST /api/chat {"question": ..., "company": ...} -> answer, cited pages, numbers found in no source
 
 # tests
 .venv/Scripts/python.exe -m pytest tests
@@ -221,7 +227,7 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [x] Financial analysis: ratios, DuPont, Altman Z'', Piotroski F, red flags, peer statistics
 - [x] Valuation: P/E, P/B, EV/EBITDA, EV/revenue and FCF yield against sector peers
 - [x] PDF company report: 17 charts, DuPont, working capital, solvency, cash quality, peers, checked summary
-- [ ] Chat interface
+- [x] Chat: questions answered from the report pages and validated figures, with page citations
 - [x] FastAPI backend with job status tracking
 - [x] Web frontend: company view, comparison, uploads
 - [ ] Deployment

@@ -1,0 +1,222 @@
+"""Questions about processed reports, answered with page citations.
+
+    chat = Chat(store)
+    ans = chat.ask("What did Mahindra say about its farm equipment business?", company="Mahindra & Mahindra")
+    ans.text        -> "... grew tractor volumes ... [2]."
+    ans.citations   -> [Citation(n=2, doc_id="MM_FY2026", page_no=57, printed_page=55, ...)]
+
+Retrieval is the hybrid BM25 + embedding index over the reports' pages
+(finsight/retrieval/index.py), limited to the company asked about. The company's
+validated figures are added as sources too, each with the page it was read from,
+so a question about a number is answered from a checked figure rather than from
+a passage. A local model (Ollama) writes the answer and cites the numbered
+sources; citations to sources that were not given are removed, and any number in
+the answer that appears in none of the sources is reported as unsupported.
+
+Embeddings are cached per report in data/processed/vectors, so the index is built
+once and a new report only adds its own pages.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from finsight.config import PAGES_DIR, PROCESSED
+from finsight.retrieval.index import DEFAULT_EMBEDDER, Chunk, HybridIndex, chunk_pages, load_pages
+from finsight.storage.db import Store
+
+MODEL = os.environ.get("FINSIGHT_CHAT_MODEL", "qwen3.5:2b")
+VECTORS = PROCESSED / "vectors"
+TOP_K = 6
+FIGURE_YEARS = 2       # latest years of figures given for a numeric question
+FIGURE_METRICS = ["revenue", "net_profit", "profit_before_tax", "total_assets", "total_equity",
+                  "operating_cash_flow", "capex", "cash", "borrowings_non_current", "borrowings_current"]
+RATIO_METRICS = ["revenue_growth", "net_margin", "ebitda_margin", "roe", "roce", "debt_to_equity", "current_ratio"]
+NUMBER = re.compile(r"(?<![A-Za-z\d])\d[\d,]*(?:\.\d+)?")
+CITE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+
+PROMPT = """You answer questions about company annual reports using only the numbered sources below.
+Cite the source of every fact with its number in square brackets, like [2] or [1, 3].
+Quote figures exactly as the sources give them, with their unit, and say whether a figure is
+consolidated or standalone. If the sources do not answer the question, say that the reports
+processed do not cover it. Do not comment on the dates of the reports. Answer in at most five
+sentences of plain prose.
+
+{sources}
+
+Question: {question}"""
+
+
+@dataclass
+class Citation:
+    n: int
+    kind: str                 # "page" or "figure"
+    doc_id: str
+    page_no: int
+    printed_page: int | None
+    text: str
+
+
+@dataclass
+class Answer:
+    text: str
+    citations: list[Citation] = field(default_factory=list)   # the sources the answer cites
+    sources: list[Citation] = field(default_factory=list)     # every source the model was given
+    unsupported: list[str] = field(default_factory=list)      # numbers found in no source
+    model: str = ""
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+def _digits(s: str) -> str:
+    """A number reduced to its digits and decimal part: 1,83,266 and 183,266 compare equal."""
+    s = s.replace(",", "")
+    return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def unsupported_numbers(answer: str, sources: list[str], years: set[int] = frozenset()) -> list[str]:
+    """Numbers in the answer that appear in none of the sources. Source numbers [n] and years
+    are not checked; one-digit numbers are too common to mean anything."""
+    given = {_digits(n) for s in sources for n in NUMBER.findall(s)} | {str(y) for y in years}
+    text = CITE.sub("", answer)
+    out = []
+    for n in NUMBER.findall(text):
+        n = n.rstrip(".,")
+        if len(n.replace(",", "").replace(".", "")) < 2:
+            continue
+        if _digits(n) not in given and n not in out:
+            out.append(n)
+    return out
+
+
+class Chat:
+    def __init__(self, store: Store, embedder: str = DEFAULT_EMBEDDER, model: str = MODEL,
+                 vectors_dir: Path = VECTORS, pages_dir: Path = PAGES_DIR):
+        self.store, self.embedder, self.model = store, embedder, model
+        self.vectors_dir, self.pages_dir = vectors_dir, pages_dir
+        self._index: HybridIndex | None = None
+        self._docs: tuple[str, ...] = ()
+
+    # ------------------------------------------------------------------ index
+    def _pages(self, doc_id: str) -> list[dict]:
+        pages = self.store.page_texts(doc_id)
+        if any(p["text"] for p in pages):
+            return pages
+        return load_pages(self.pages_dir, [doc_id])   # reports stored before pages kept their text
+
+    def _vectors(self, doc_id: str, chunks: list[Chunk], model) -> np.ndarray:
+        path = self.vectors_dir / f"{doc_id}.{self.embedder.split('/')[-1]}.npy"
+        if path.exists():
+            v = np.load(path)
+            if len(v) == len(chunks):
+                return v
+        v = model.encode([c.text for c in chunks], batch_size=64, normalize_embeddings=True,
+                         show_progress_bar=False, convert_to_numpy=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(path, v)
+        return v
+
+    def index(self) -> HybridIndex:
+        """The index over every stored report, rebuilt when a report is added or replaced."""
+        docs = tuple(sorted(f"{d['doc_id']}:{d['created_at']}" for d in self.store.documents()))
+        if self._index is not None and docs == self._docs:
+            return self._index
+        from sentence_transformers import SentenceTransformer
+
+        model = self._index.model if self._index is not None else SentenceTransformer(self.embedder)
+        chunks, vectors = [], []
+        for key in docs:
+            doc_id = key.split(":", 1)[0]
+            mine = chunk_pages(self._pages(doc_id))
+            if not mine:
+                continue
+            vectors.append(self._vectors(doc_id, mine, model))
+            for c in mine:
+                c.chunk_id = len(chunks)
+                chunks.append(c)
+        if not chunks:
+            raise LookupError("no report text to search; process a report first")
+        # the embedder is loaded once and reused when a report is added
+        self._index = HybridIndex(chunks, self.embedder, vectors=np.concatenate(vectors), model=model)
+        self._docs = docs
+        return self._index
+
+    # ------------------------------------------------------------------ sources
+    def _figures(self, company: str, doc_pages: dict, years: int = FIGURE_YEARS) -> list[Citation]:
+        """The company's validated figures for its latest years, one source per statement page
+        (consolidated first), then the ratios computed from them."""
+        from finsight.analysis.reports import analyse
+        from finsight.report.charts import fmt
+        from finsight.report.money import for_currency, using
+
+        out = []
+        for scope in ("consolidated", "standalone"):
+            rows = sorted((y for y in analyse(self.store, scope=scope) if y.company == company and y.figures),
+                          key=lambda y: y.fiscal_year)[-years:]
+            for y in reversed(rows):
+                money = for_currency(y.currency)
+                with using(money):
+                    pages: dict[tuple[str, int], list[str]] = {}
+                    for m in FIGURE_METRICS:
+                        if y.figures.get(m) is None:
+                            continue
+                        src = y.sources[m]
+                        pages.setdefault((src.doc_id, src.page_nos[0]), []).append(
+                            f"{m.replace('_', ' ')} {money.amount(y.figures[m])}")
+                    head = f"{company}, FY{y.fiscal_year}, {scope} statements"
+                    for (doc_id, page), items in pages.items():
+                        out.append(Citation(0, "figure", doc_id, page, doc_pages.get(doc_id, {}).get(page),
+                                            f"{head}: " + "; ".join(items)))
+                    ratios = [f"{r.replace('_', ' ')} "
+                              f"{fmt(y.ratios[r], 'x' if r in ('debt_to_equity', 'current_ratio') else 'pct')}"
+                              for r in RATIO_METRICS if y.ratios.get(r) is not None]
+                    if ratios and pages:
+                        doc_id, page = next(iter(pages))
+                        out.append(Citation(0, "figure", doc_id, page, doc_pages.get(doc_id, {}).get(page),
+                                            f"{head}, ratios computed by FinSight: " + "; ".join(ratios)))
+        return out
+
+    def sources(self, question: str, company: str | None = None, k: int = TOP_K) -> list[Citation]:
+        docs = [d for d in self.store.documents() if company is None or d["company"] == company]
+        if company is not None and not docs:
+            raise LookupError(f"no reports for {company!r}")
+        index = self.index()
+        found = index.search(question, k=k, doc_ids={d["doc_id"] for d in docs})
+        out = [Citation(0, "page", c.doc_id, c.page_no, c.printed_page, c.text) for c in found]
+        if company is not None and re.search(r"\d|revenue|profit|margin|sales|debt|cash|asset|equity|growth|"
+                                             r"return|ratio|borrow|income|earn", question, re.I):
+            doc_pages = {d["doc_id"]: {p["page_no"]: p["printed_page"] for p in self.store.pages(d["doc_id"])}
+                         for d in docs}
+            out = self._figures(company, doc_pages) + out
+        for i, c in enumerate(out, 1):
+            c.n = i
+        return out
+
+    # ------------------------------------------------------------------ answer
+    def ask(self, question: str, company: str | None = None, k: int = TOP_K) -> Answer:
+        import ollama
+
+        given = self.sources(question, company, k)
+        block = "\n\n".join(f"[{c.n}] ({c.doc_id.replace('_', ' ')}, page {c.printed_page or c.page_no}) {c.text}"
+                            for c in given)
+        resp = ollama.chat(model=self.model, think=False,
+                           messages=[{"role": "user", "content": PROMPT.format(sources=block, question=question)}],
+                           options={"temperature": 0, "num_predict": 400, "num_ctx": 8192})
+        text = resp["message"]["content"].strip()
+        by_n = {c.n: c for c in given}
+
+        def keep(m: re.Match) -> str:   # drop citations of sources that were not given
+            ns = [int(x) for x in m.group(1).split(",") if int(x) in by_n]
+            return f"[{', '.join(map(str, ns))}]" if ns else ""
+        text = re.sub(r"\s+([.,;])", r"\1", CITE.sub(keep, text))
+        text = re.sub(r"\n\s*(\[[\d, ]+\]\s*)+$", "", text).strip()   # a citation left on its own line
+        cited = sorted({int(x) for m in CITE.finditer(text) for x in m.group(1).split(",")})
+        years = {d["fiscal_year"] for d in self.store.documents()} | {d["fiscal_year"] - 1 for d in self.store.documents()}
+        return Answer(text, [by_n[n] for n in cited], given,
+                      unsupported_numbers(text, [c.text for c in given], years), self.model)

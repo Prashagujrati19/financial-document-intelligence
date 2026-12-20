@@ -15,6 +15,7 @@
   <nav>
     <button data-view="company" class="active">Companies</button>
     <button data-view="compare">Compare</button>
+    <button data-view="chat">Ask</button>
     <button data-view="reports">Reports</button>
   </nav>
 </header>
@@ -68,6 +69,19 @@
     <div class="table-wrap"><table id="compare"></table></div>
   </section>
 
+  <!-- questions answered from the reports, with citations -->
+  <section id="view-chat" class="view" hidden>
+    <form id="chat-form" class="controls">
+      <select id="chat-company" aria-label="Company"><option value="">All companies</option></select>
+      <input id="chat-question" placeholder="What did the company say about electric vehicles?" autocomplete="off">
+      <button type="submit">Ask</button>
+    </form>
+    <p id="chat-status" class="muted small"></p>
+    <p class="note">Answers come from a local language model reading the reports' pages and the validated figures.
+      Every claim should carry a source number; numbers that appear in no source are flagged.</p>
+    <div id="chat-log"></div>
+  </section>
+
   <!-- processed reports and upload -->
   <section id="view-reports" class="view" hidden>
     <h2>Process a report</h2>
@@ -104,5 +118,6 @@
 <div id="tooltip" role="tooltip" hidden></div>
 <script src="app.js"></script>
 <script src="analysis.js"></script>
+<script src="chat.js"></script>
 </body>
 </html>
