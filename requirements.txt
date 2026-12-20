@@ -30,6 +30,7 @@ plotly
 matplotlib
 seaborn
 jinja2
+reportlab
 # --- App & LLM runtime ---
 fastapi
 uvicorn
