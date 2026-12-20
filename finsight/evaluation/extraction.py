@@ -17,13 +17,20 @@ to one number per column. Scoring is per cell (metric x column):
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from finsight.extraction.nse import NUMBER, parse_number
 
 
+# European grouping: 1 234 567, 1.234.567 or 1.234,5 (a decimal comma)
+GROUPED = re.compile(r"(?<![\d.,])\d{1,3}(?:[   .]\d{3})+(?:,\d+)?(?![\d])")
+
+
 def printed_numbers(text: str) -> set[float]:
     nums = {round(v, 2) for tok in NUMBER.findall(text) if (v := parse_number(tok)) is not None}
+    for tok in GROUPED.findall(text):
+        nums.add(round(float(re.sub(r"[   .]", "", tok).replace(",", ".")), 2))
     return nums | {-v for v in nums}
 
 

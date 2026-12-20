@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 from finsight.config import DATA, PAGES_DIR, PROCESSED  # noqa: E402
 from finsight.evaluation.extraction import ExtractionScores  # noqa: E402
-from finsight.extraction.prompt import messages, output_schema, parse_output  # noqa: E402
+from finsight.extraction.prompt import messages, output_schema, parse_output, version_for  # noqa: E402
 
 OUT = ROOT / "results" / "extraction"
 
@@ -46,9 +46,9 @@ def gold_examples(name: str = "extraction_gold") -> list[dict]:
     return out
 
 
-def nse_test_examples(name: str = "test") -> list[dict]:
+def nse_test_examples(name: str = "test", folder: str = "extraction") -> list[dict]:
     out = []
-    for line in (PROCESSED / "extraction" / f"{name}.jsonl").open(encoding="utf-8"):
+    for line in (PROCESSED / folder / f"{name}.jsonl").open(encoding="utf-8"):
         r = json.loads(line)
         user = r["messages"][1]["content"]
         # The table sits between the first blank line and the instruction paragraph.
@@ -70,10 +70,12 @@ def run_ollama(model: str, msgs: list[dict], fmt) -> tuple[str, float, int]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
-    ap.add_argument("--set", choices=["gold", "report_test", "nse_test", "nse_test_report"], default="gold",
+    ap.add_argument("--set", choices=["gold", "report_test", "nse_test", "nse_test_report", "intl_test", "intl_unseen"],
+                    default="gold",
                     help="gold: annual-report pages used during development; report_test: annual-report "
                          "pages of a company kept aside for the final comparison; nse_test: held-out "
-                         "companies' NSE tables; nse_test_report: the same tables in annual-report layout")
+                         "companies' NSE tables; nse_test_report: the same tables in annual-report layout; "
+                         "intl_test: 10-K and ESEF statements of companies kept out of training")
     ap.add_argument("--limit", type=int, default=None, help="random subset size (seeded)")
     ap.add_argument("--schema", action="store_true",
                     help="constrain decoding to the output JSON schema instead of free-form JSON")
@@ -89,6 +91,8 @@ def main(argv=None) -> int:
 
     examples = (gold_examples() if args.set == "gold"
                 else gold_examples("extraction_test") if args.set == "report_test"
+                else nse_test_examples("test_intl", "extraction_v4") if args.set == "intl_test"
+                else nse_test_examples("test_unseen", "extraction_v4") if args.set == "intl_unseen"
                 else nse_test_examples("test" if args.set == "nse_test" else "test_report"))
     if args.limit and args.limit < len(examples):
         examples = random.Random(0).sample(examples, args.limit)
@@ -102,8 +106,9 @@ def main(argv=None) -> int:
         if previous:
             raw, dt, n_tok = previous[ex["id"]], 0.0, 0
         else:
-            fmt = output_schema(ex["statement"]) if args.schema else "json"
-            raw, dt, n_tok = run_ollama(args.model, messages(ex["statement"], ex["text"]), fmt)
+            version = version_for(args.model)
+            fmt = output_schema(ex["statement"], version) if args.schema else "json"
+            raw, dt, n_tok = run_ollama(args.model, messages(ex["statement"], ex["text"], version=version), fmt)
         seconds += dt
         tokens += n_tok
         pred = parse_output(raw)
