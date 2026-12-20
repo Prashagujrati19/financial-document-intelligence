@@ -15,11 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Protocol
 
-from finsight.extraction.blocks import statement_blocks
-from finsight.extraction.prompt import messages, output_schema, parse_output
+from finsight.extraction.blocks import apply_headings, statement_blocks
+from finsight.extraction.prompt import messages, output_schema, parse_output, version_for
 from finsight.parsing.pages import extract_pages
 from finsight.storage.db import Store
-from finsight.validation.rules import check_statement
+from finsight.validation.rules import check_statement, normalise_signs
 
 STAGES = ("parse", "classify", "extract", "store")
 
@@ -42,8 +42,9 @@ class OllamaExtractor:
 
     def __call__(self, statement: str, text: str) -> str:
         import ollama
-        resp = ollama.chat(model=self.name, messages=messages(statement, text),
-                           format=output_schema(statement) if self.schema else "json", think=False,
+        version = version_for(self.name)
+        resp = ollama.chat(model=self.name, messages=messages(statement, text, version=version),
+                           format=output_schema(statement, version) if self.schema else "json", think=False,
                            options={"temperature": 0, "presence_penalty": 0, "repeat_penalty": 1.0,
                                     "num_ctx": self.num_ctx, "num_predict": 2048})
         return resp["message"]["content"]
@@ -86,13 +87,14 @@ def run(pdf_path: Path | str, doc_id: str, company: str, fiscal_year: int, store
     t = time.time()
     report("classify", 0.0, f"classifying {len(pages)} pages")
     predictions = classifier([p.text for p in pages])
-    page_rows = [{"page_no": p.page_no, "printed_page": p.printed_page, "label": label, "confidence": conf}
-                 for p, (label, conf) in zip(pages, predictions)]
+    texts = {p.page_no: p.text for p in pages}
+    labels = apply_headings(texts, {p.page_no: label for p, (label, _) in zip(pages, predictions)})
+    page_rows = [{"page_no": p.page_no, "printed_page": p.printed_page, "label": labels[p.page_no],
+                  "confidence": conf} for p, (_, conf) in zip(pages, predictions)]
     store.replace_document(doc_id, company, fiscal_year, str(pdf_path), page_rows)
     timings["classify"] = time.time() - t
 
-    texts = {p.page_no: p.text for p in pages}
-    blocks = statement_blocks(texts, {r["page_no"]: r["label"] for r in page_rows})
+    blocks = statement_blocks(texts, labels)
     result = Result(doc_id=doc_id, pages=len(pages))
 
     t = time.time()
@@ -103,6 +105,8 @@ def run(pdf_path: Path | str, doc_id: str, company: str, fiscal_year: int, store
         raw = extractor(block.statement, text)
         pred = normalise_prediction(parse_output(raw))
         valid = pred is not None
+        if valid:
+            pred["values"] = normalise_signs(block.statement, pred["values"])
         issues = check_statement(block.statement, pred["columns"], pred["values"]) if valid else []
         store.add_statement(doc_id, block.statement, block.scope, block.page_nos,
                             pred, raw, extractor.name, issues)
@@ -121,7 +125,8 @@ def revalidate(store: Store, doc_id: str) -> int:
     found = 0
     for row in store.raw_statements(doc_id):
         pred = normalise_prediction(parse_output(row["raw_output"] or ""))
-        issues = check_statement(row["statement"], pred["columns"], pred["values"]) if pred else []
+        values = normalise_signs(row["statement"], pred["values"]) if pred else {}
+        issues = check_statement(row["statement"], pred["columns"], values) if pred else []
         store.set_issues(row["id"], issues)
         found += len(issues)
     return found

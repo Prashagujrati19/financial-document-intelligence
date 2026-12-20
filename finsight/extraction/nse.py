@@ -31,6 +31,10 @@ METRICS: dict[str, tuple[str, str]] = {
     "finance_costs": ("FinanceCosts", "profit_loss"),
     "depreciation_and_amortisation": ("DepreciationDepletionAndAmortisationExpense", "profit_loss"),
     "total_expenses": ("Expenses", "profit_loss"),
+    # printed by US GAAP and IFRS statements; Indian statements have no such lines
+    "cost_of_revenue": (None, "profit_loss"),
+    "gross_profit": (None, "profit_loss"),
+    "operating_income": (None, "profit_loss"),
     "profit_before_tax": ("ProfitBeforeTax", "profit_loss"),
     "tax_expense": ("TaxExpense", "profit_loss"),
     "net_profit": ("ProfitLossForPeriod", "profit_loss"),
@@ -112,7 +116,7 @@ def read_xbrl(path: Path, elements: set[str] | None = None) -> dict[str, dict[tu
         elif get("startDate") and get("endDate"):
             contexts[ctx.get("id")] = (get("endDate"), _months(get("startDate"), get("endDate")))
 
-    wanted = elements or {element for element, _ in METRICS.values()}
+    wanted = elements or {element for element, _ in METRICS.values() if element}
     facts: dict[str, dict[tuple, float]] = {}
     for el in root:
         if not isinstance(el.tag, str):
@@ -208,7 +212,7 @@ def build_examples(html_path: Path, xbrl_path: Path) -> list[Example]:
                    if (v := parse_number(tok)) is not None}
         printed |= {-v for v in printed}
 
-        metrics = [m for m, (_, s) in METRICS.items() if s == statement]
+        metrics = [m for m, (el, s) in METRICS.items() if s == statement and el]
         raw = [facts.get(METRICS[m][0], {}).get((c.period_end, c.months)) for m in metrics for c in columns]
         unit = _choose_unit([v for v in raw if v is not None], printed)
         if unit is None:

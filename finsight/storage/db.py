@@ -4,6 +4,9 @@ One database file holds every processed report: its pages and their predicted
 types, the extracted statements with the raw model output, one row per figure,
 the validation issues, and the status of each processing job. Figures named in a
 validation issue are stored with flagged = 1 and are left out of analysis.
+
+Each figure is kept as printed (value), in whole units of its currency (amount,
+with currency), and, for rupee statements, in rupees (value_inr).
 """
 
 from __future__ import annotations
@@ -13,7 +16,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from finsight.extraction.nse import UNITS
+from finsight.extraction.units import parse_unit
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -52,7 +55,9 @@ CREATE TABLE IF NOT EXISTS facts (
     months        INTEGER,
     value         REAL NOT NULL,
     value_inr     REAL,
-    flagged       INTEGER NOT NULL DEFAULT 0
+    flagged       INTEGER NOT NULL DEFAULT 0,
+    amount        REAL,
+    currency      TEXT
 );
 CREATE TABLE IF NOT EXISTS issues (
     statement_id  INTEGER NOT NULL REFERENCES statements(id) ON DELETE CASCADE,
@@ -90,6 +95,16 @@ class Store:
             # readers (the API) are not blocked while a job writes
             self.conn.execute("PRAGMA journal_mode = WAL")
         self.conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Databases written before figures carried their currency."""
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(facts)")}
+        if "amount" not in cols:
+            with self.conn:
+                self.conn.execute("ALTER TABLE facts ADD COLUMN amount REAL")
+                self.conn.execute("ALTER TABLE facts ADD COLUMN currency TEXT")
+                self.conn.execute("UPDATE facts SET amount = value_inr, currency = 'INR' WHERE value_inr IS NOT NULL")
 
     def close(self) -> None:
         self.conn.close()
@@ -119,7 +134,7 @@ class Store:
                 (doc_id, statement, scope, json.dumps(page_nos), unit, json.dumps(columns), model, raw_output,
                  int(prediction is not None)))
             sid = cur.lastrowid
-            scale = UNITS.get(unit)
+            currency, scale = parse_unit(unit) if isinstance(unit, str) and parse_unit(unit) else (None, None)
             rows = []
             values = prediction.get("values") if prediction else None
             for metric, vals in (values or {}).items():
@@ -127,9 +142,12 @@ class Store:
                     if not isinstance(v, (int, float)) or isinstance(v, bool):
                         continue
                     col = columns[i] if isinstance(columns, list) and i < len(columns) and isinstance(columns[i], dict) else {}
+                    amount = float(v) * scale if scale else None
                     rows.append((sid, metric, i, col.get("period_end"), col.get("months"), float(v),
-                                 float(v) * scale if scale else None, int(metric in flagged)))
-            self.conn.executemany("INSERT INTO facts VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                                 amount if currency == "INR" else None, int(metric in flagged), amount, currency))
+            self.conn.executemany(
+                "INSERT INTO facts (statement_id, metric, column_index, period_end, months, value, value_inr, flagged, "
+                "amount, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
             self.conn.executemany("INSERT INTO issues VALUES (?, ?, ?, ?)",
                                   [(sid, i.rule, json.dumps(list(i.metrics)), i.message) for i in issues])
         return sid
@@ -152,7 +170,7 @@ class Store:
     def facts(self, doc_id: str, include_flagged: bool = False) -> list[dict]:
         """Every stored figure of a document, with the pages of the statement it was read from."""
         sql = ("SELECT s.id AS statement_id, s.statement, s.scope, s.unit, s.page_nos, f.metric, f.column_index, f.period_end, "
-               "f.months, f.value, f.value_inr, f.flagged FROM facts f JOIN statements s ON s.id = f.statement_id "
+               "f.months, f.value, f.value_inr, f.amount, f.currency, f.flagged FROM facts f JOIN statements s ON s.id = f.statement_id "
                "WHERE s.doc_id = ?" + ("" if include_flagged else " AND f.flagged = 0") +
                " ORDER BY s.id, f.metric, f.column_index")
         return [dict(r) | {"page_nos": json.loads(r["page_nos"])} for r in self.conn.execute(sql, (doc_id,))]
