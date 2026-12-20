@@ -1,6 +1,8 @@
 # FinSight results
 
 The released extraction model is **v3** (`finsight-extractor` in Ollama).
+v4, trained further on statements from European annual reports, is compared with v3 on
+non-Indian reports in [INTERNATIONAL.md](INTERNATIONAL.md).
 
 This report covers every evaluated component: statement extraction with the fine-tuned
 Qwen3.5-2B, page classification, the validation rules, and retrieval. Extraction is covered in
@@ -15,6 +17,7 @@ every number are in [results/](../results).
 | Statement extraction, fine-tuned Qwen3.5-2B (v3) | Tata Motors annual-report pages, never used in training or design | **97.8% of figures exact** (95% CI 93.8–99.3%), against 72.5% for the base model |
 | | Held-out companies' NSE tables, original and annual-report layout | 100% exact on both |
 | | Figures not printed on the page (hallucinations) | 0 on every test set |
+| Statement extraction, v4 | 231 statements from European companies outside training, 216 of them from countries not in training | **74.7% of figures exact**, 92.2% of returned figures right, against 58.9% and 66.6% for v3; no loss on the Indian test sets |
 | Page classification, DistilBERT | Four FY2026 reports, 2,113 pages | Macro-F1 0.995 ± 0.003; not significantly better than a 1M-parameter MLP |
 | Validation rules | 394 statements with one injected error each | No false alarms; 56% of injected errors caught |
 | Retrieval, BM25 | 82 questions over eight reports | MRR 0.384; hybrid retrieval with a general-purpose embedder does not beat it |

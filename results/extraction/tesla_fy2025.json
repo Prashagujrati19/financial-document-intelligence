@@ -1,0 +1,379 @@
+{
+ "document": "Tesla, Inc. Form 10-K for 2025, consolidated statements (USD million), year to 31 December 2025",
+ "run": "scripts/process_report.py with free-form JSON output (the default)",
+ "printed": {
+  "balance_sheet": {
+   "cash_and_cash_equivalents": 16513,
+   "trade_receivables": 4576,
+   "inventories": 12392,
+   "current_assets": 68642,
+   "total_assets": 137806,
+   "borrowings_current": 1640,
+   "current_liabilities": 31714,
+   "borrowings_non_current": 6736,
+   "total_liabilities": 54941,
+   "total_equity": 82137
+  },
+  "profit_loss": {
+   "revenue_from_operations": 94827,
+   "cost_of_revenue": 77733,
+   "gross_profit": 17094,
+   "operating_income": 4355,
+   "finance_costs": -338,
+   "other_income": -419,
+   "profit_before_tax": 5278,
+   "tax_expense": 1423,
+   "net_profit": 3855
+  },
+  "cash_flow": {
+   "operating_cash_flow": 14747,
+   "capital_expenditure": -8527
+  }
+ },
+ "models": {
+  "finsight-extractor-v3": {
+   "correct": 15,
+   "wrong": 0,
+   "missing": 6,
+   "not_printed_but_reported": 5,
+   "unit": [
+    "INR million"
+   ],
+   "lines": [
+    {
+     "statement": "balance_sheet",
+     "metric": "cash_and_cash_equivalents",
+     "printed": 16513,
+     "extracted": 16513.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "trade_receivables",
+     "printed": 4576,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "inventories",
+     "printed": 12392,
+     "extracted": 12392.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "current_assets",
+     "printed": 68642,
+     "extracted": 68642.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "total_assets",
+     "printed": 137806,
+     "extracted": 137806.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "borrowings_current",
+     "printed": 1640,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "current_liabilities",
+     "printed": 31714,
+     "extracted": 31714.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "borrowings_non_current",
+     "printed": 6736,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "total_liabilities",
+     "printed": 54941,
+     "extracted": 54941.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "total_equity",
+     "printed": 82137,
+     "extracted": 82137.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "revenue_from_operations",
+     "printed": 94827,
+     "extracted": 94827.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "cost_of_revenue",
+     "printed": 77733,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "gross_profit",
+     "printed": 17094,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "operating_income",
+     "printed": 4355,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "finance_costs",
+     "printed": -338,
+     "extracted": -338.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "other_income",
+     "printed": -419,
+     "extracted": -419.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "profit_before_tax",
+     "printed": 5278,
+     "extracted": 5278.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "tax_expense",
+     "printed": 1423,
+     "extracted": 1423.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "net_profit",
+     "printed": 3855,
+     "extracted": 3855.0,
+     "result": "correct"
+    },
+    {
+     "statement": "cash_flow",
+     "metric": "operating_cash_flow",
+     "printed": 14747,
+     "extracted": 14747.0,
+     "result": "correct"
+    },
+    {
+     "statement": "cash_flow",
+     "metric": "capital_expenditure",
+     "printed": -8527,
+     "extracted": -8527.0,
+     "result": "correct"
+    }
+   ],
+   "reported_without_a_printed_line": [
+    {
+     "statement": "profit_loss",
+     "metric": "total_income",
+     "extracted": 5278.0
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "cost_of_materials_consumed",
+     "extracted": 77733.0
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "employee_benefit_expense",
+     "extracted": 6411.0
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "depreciation_and_amortisation",
+     "extracted": 6411.0
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "total_expenses",
+     "extracted": 12739.0
+    }
+   ]
+  },
+  "finsight-extractor-v4": {
+   "correct": 15,
+   "wrong": 0,
+   "missing": 6,
+   "not_printed_but_reported": 0,
+   "unit": [
+    "USD million"
+   ],
+   "lines": [
+    {
+     "statement": "balance_sheet",
+     "metric": "cash_and_cash_equivalents",
+     "printed": 16513,
+     "extracted": 16513.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "trade_receivables",
+     "printed": 4576,
+     "extracted": 4576.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "inventories",
+     "printed": 12392,
+     "extracted": 12392.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "current_assets",
+     "printed": 68642,
+     "extracted": 68642.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "total_assets",
+     "printed": 137806,
+     "extracted": 137806.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "borrowings_current",
+     "printed": 1640,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "current_liabilities",
+     "printed": 31714,
+     "extracted": 31714.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "borrowings_non_current",
+     "printed": 6736,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "total_liabilities",
+     "printed": 54941,
+     "extracted": 54941.0,
+     "result": "correct"
+    },
+    {
+     "statement": "balance_sheet",
+     "metric": "total_equity",
+     "printed": 82137,
+     "extracted": 82137.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "revenue_from_operations",
+     "printed": 94827,
+     "extracted": 94827.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "cost_of_revenue",
+     "printed": 77733,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "gross_profit",
+     "printed": 17094,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "operating_income",
+     "printed": 4355,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "finance_costs",
+     "printed": -338,
+     "extracted": null,
+     "result": "missing"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "other_income",
+     "printed": -419,
+     "extracted": -419.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "profit_before_tax",
+     "printed": 5278,
+     "extracted": 5278.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "tax_expense",
+     "printed": 1423,
+     "extracted": 1423.0,
+     "result": "correct"
+    },
+    {
+     "statement": "profit_loss",
+     "metric": "net_profit",
+     "printed": 3855,
+     "extracted": 3855.0,
+     "result": "correct"
+    },
+    {
+     "statement": "cash_flow",
+     "metric": "operating_cash_flow",
+     "printed": 14747,
+     "extracted": 14747.0,
+     "result": "correct"
+    },
+    {
+     "statement": "cash_flow",
+     "metric": "capital_expenditure",
+     "printed": -8527,
+     "extracted": -8527.0,
+     "result": "correct"
+    }
+   ],
+   "reported_without_a_printed_line": []
+  }
+ }
+}

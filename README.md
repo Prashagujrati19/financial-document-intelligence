@@ -105,6 +105,20 @@ gets every period column right on every test set (exact McNemar test against the
 the Tata Motors pages: 35 figures to 0, p = 6e-11). A full 512-page report runs through the
 pipeline in 55 seconds on a laptop.
 
+**Statements from other countries** (v4: v3 trained further on 322 statements from European
+annual reports; full comparison in [docs/INTERNATIONAL.md](docs/INTERNATIONAL.md))
+
+| Test set | v3 | v4 |
+|---|---|---|
+| 231 statements, 216 from countries not in training (AT, BE, NO, PL, PT), exact match | 0.589 | **0.747** |
+| Same, share of returned figures that are right | 0.666 | **0.922** |
+| Same, unit (currency and scale) right | 0.000 | **0.944** |
+| Same 231 statements, v4 with free-form output (the pipeline default), exact match | | **0.843** |
+| Tesla 10-K 2025 through the full pipeline: correct / wrong figures, unit | 15 / 5, INR | 15 / 0, **USD** |
+| Indian test sets above | 0.978–1.000 | 0.978–1.000 |
+
+![v3 and v4 on international and Indian test sets](results/extraction/international.png)
+
 **Page classification** (train on FY2024–25 reports, test on the four FY2026 reports, 2,113 pages;
 mean ± sd over three seeds)
 
@@ -194,6 +208,7 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [x] Page classifiers (logistic regression, MLP, DistilBERT)
 - [x] XBRL-derived training data and report-page evaluation sets
 - [x] Qwen3.5-2B LoRA fine-tuning and evaluation
+- [x] Statements from other countries: ESEF training data, currency-aware prompt (v4)
 - [x] Validation rules, SQLite storage, hybrid retrieval
 - [x] End-to-end pipeline: PDF to stored, validated figures
 - [ ] Embedding fine-tuning for retrieval
@@ -209,6 +224,7 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 
 - [docs/DESIGN.md](docs/DESIGN.md) — architecture, design decisions and evaluation plan
 - [docs/RESULTS.md](docs/RESULTS.md) — results of every evaluated component
+- [docs/INTERNATIONAL.md](docs/INTERNATIONAL.md) — extraction on European and US reports, v3 and v4 compared
 
 ## Disclaimer
 

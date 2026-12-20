@@ -2,9 +2,9 @@
 
     python scripts/plot_extraction.py
 
-Reads results/extraction/comparison.json (scripts/compare_extraction.py) and
-results/extraction/training_v3.json, and writes comparison.png and
-training_v3.png next to them.
+Reads results/extraction/comparison.json (scripts/compare_extraction.py),
+training_v3.json, the v3 and v4 evaluation files and tesla_fy2025.json, and writes
+comparison.png, training_v3.png and international.png next to them.
 """
 
 from __future__ import annotations
@@ -79,6 +79,49 @@ def training() -> None:
     plt.close(fig)
 
 
+INTL_MODELS = {"v3": ("Fine-tuned v3", "#00b894"), "v4": ("Fine-tuned v4", "#6c5ce7")}
+INTL_SETS = [("intl_test", "Held-out European\ncompanies\n(15 statements)"),
+             ("intl_unseen", "Companies from\nunseen countries\n(231 statements,\nschema output)"),
+             ("tesla", "Tesla 10-K,\nfull pipeline\n(21 lines)"),
+             ("report_test", "Tata Motors\nreport pages\n(locked test)")]
+
+
+def _intl_scores(model: str, name: str) -> tuple[float, float]:
+    """(exact match, precision) of a model on a set, free-form JSON output."""
+    if name == "tesla":
+        t = json.loads((RESULTS / "tesla_fy2025.json").read_text(encoding="utf-8"))["models"][f"finsight-extractor-{model}"]
+        reported = t["correct"] + t["wrong"] + t["not_printed_but_reported"]
+        return t["correct"] / (t["correct"] + t["wrong"] + t["missing"]), t["correct"] / reported
+    # the unseen-country set was run schema-constrained for both models
+    file = f"finsight-extractor-{model}_{'schema_' if name == 'intl_unseen' else ''}{name}.json"
+    s = json.loads((RESULTS / file).read_text(encoding="utf-8"))["summary"]
+    return s["exact_match"], s["precision"]
+
+
+def international() -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), dpi=150, sharey=True)
+    width, gap = 0.36, 0.03
+    for ax, k, title in zip(axes, (0, 1), ("Printed figures extracted exactly (exact match)",
+                                           "Reported figures that are right (precision)")):
+        for j, (key, (label, color)) in enumerate(INTL_MODELS.items()):
+            xs = [i + (j - 0.5) * (width + gap) for i in range(len(INTL_SETS))]
+            ys = [_intl_scores(key, s)[k] for s, _ in INTL_SETS]
+            ax.bar(xs, ys, width=width, color=color, label=label, zorder=2)
+            for x, y in zip(xs, ys):
+                ax.text(x, y + 0.012, f"{y:.2f}", ha="center", va="bottom", fontsize=7.5, color=TEXT)
+        ax.set_xticks(range(len(INTL_SETS)), [n for _, n in INTL_SETS], fontsize=7.5, color=TEXT)
+        ax.set_title(title, fontsize=9, color=TEXT)
+        ax.set_ylim(0, 1.08)
+        ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+        _style(ax)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, frameon=False, fontsize=8.5, loc="upper center", ncol=2, labelcolor=TEXT)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.savefig(RESULTS / "international.png")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     comparison()
     training()
+    international()
