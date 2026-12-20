@@ -1,10 +1,11 @@
 """Download the trained models from the GitHub releases.
 
-    python scripts/fetch_models.py               # classifier and extractor, then `ollama create`
+    python scripts/fetch_models.py               # all three models, then `ollama create`
     python scripts/fetch_models.py --no-create   # download only (the Docker setup creates the model)
 
 checkpoints/page_classifier_distilbert       page classifier (release page-classifier-v1)
 checkpoints/extractor_gguf_v4/               extractor GGUF and its Modelfile (release extractor-v4)
+checkpoints/bge-small-finsight               search embedder used by chat (release embedder-v1)
 
 Files already present are kept. The extractor is registered in Ollama as
 finsight-extractor-v4 when the ollama command is available.
@@ -27,6 +28,7 @@ BASE = f"https://github.com/{REPO}/releases/download"
 CHECKPOINTS = Path(os.environ.get("FINSIGHT_CHECKPOINTS", ROOT / "checkpoints"))
 
 CLASSIFIER = CHECKPOINTS / "page_classifier_distilbert"
+EMBEDDER = CHECKPOINTS / "bge-small-finsight"
 EXTRACTOR_DIR = CHECKPOINTS / "extractor_gguf_v4"
 GGUF = "finsight-extractor-q8_0.gguf"
 
@@ -58,6 +60,17 @@ def fetch_classifier() -> None:
     archive.unlink()
 
 
+def fetch_embedder() -> None:
+    if (EMBEDDER / "model.safetensors").exists():
+        print(f"embedder present: {EMBEDDER}")
+        return
+    archive = CHECKPOINTS / "bge-small-finsight.zip"
+    download(f"{BASE}/embedder-v1/bge-small-finsight.zip", archive)
+    with zipfile.ZipFile(archive) as z:
+        z.extractall(CHECKPOINTS)
+    archive.unlink()
+
+
 def fetch_extractor() -> Path:
     gguf = EXTRACTOR_DIR / GGUF
     if not gguf.exists():
@@ -74,6 +87,7 @@ def main() -> int:
     ap.add_argument("--no-create", action="store_true", help="do not register the extractor in Ollama")
     args = ap.parse_args()
     fetch_classifier()
+    fetch_embedder()
     modelfile = fetch_extractor()
     if args.no_create:
         return 0

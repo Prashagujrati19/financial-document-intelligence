@@ -10,10 +10,10 @@ it came from. A chat interface answers follow-up questions with citations.
 The first release focuses on three Indian automobile companies — Mahindra & Mahindra, Maruti Suzuki
 and Tata Motors — for FY2024 to FY2026.
 
-> **Status:** under active development. Parsing, page classification, the fine-tuned extraction
-> model, validation, storage, the end-to-end pipeline and the API work; analysis reports and chat
-> are in progress. See [Results](#results), the full [results report](docs/RESULTS.md) and the
-> [Roadmap](#roadmap).
+> **Status:** every stage works end to end: parsing, page classification, the fine-tuned
+> extractor, validation, storage, analysis, valuation, the PDF report, chat with citations, the
+> API and web page, and Docker deployment. The trained models are on the GitHub releases. See
+> [Results](#results), the full [results report](docs/RESULTS.md) and the [Roadmap](#roadmap).
 
 ---
 
@@ -161,6 +161,21 @@ model is weak on these number-heavy reports. Questions whose answer is a stateme
 poorly by every method: the same figures appear on highlights pages, ten-year summaries and notes.
 These questions are routed to the classified statement pages and the extracted figures instead.
 
+**Fine-tuned embedder.** bge-small-en-v1.5 trained with a contrastive loss on 2,020 Fin-RATE
+questions about financial filings, each with its answering passage and a hard negative from the
+same company (`scripts/finetune_embedder.py`, one epoch, a few minutes on a 4 GB GPU). It never sees
+the annual reports above. Chat uses it.
+
+| Same 82 questions | Recall@10 | MRR | MRR, narrative | Recall@10, statement |
+|---|---|---|---|---|
+| Dense, fine-tuned | 0.549 | **0.333** (base 0.203, p < 0.001) | 0.477 | 0.458 |
+| Hybrid, fine-tuned | 0.610 | **0.399** (base 0.328, p = 0.008) | 0.672 | 0.417 |
+
+On held-out Fin-RATE companies (480 questions, search over 15,311 passages) MRR rises from 0.215
+to 0.442 and recall@5 from 0.304 to 0.577 (`results/retrieval/embedder_finetune.json`). Hybrid
+with the fine-tuned model now edges past BM25 on MRR (0.399 against 0.384), but the difference is
+not significant on 82 questions.
+
 ## Run with Docker
 
 ```bash
@@ -176,6 +191,18 @@ and chat. The database and uploads are kept in the `data` volume. Upload a repor
 the companies, comparison, valuation and Ask views fill in as reports are processed. Without a GPU
 the models run on the CPU, which makes processing a report slow; the compose file has a commented
 block for an NVIDIA GPU.
+
+### On Modal (GPU only while a report is processed)
+
+`deploy/modal_app.py` runs the web page on a CPU container and starts a T4 GPU only when a report
+is uploaded; the GPU stops two minutes after the job. Modal needs a payment method on the account
+before it runs GPU functions. The models, the ten reports and a starting database can be uploaded
+to the volumes with `modal volume put`; then:
+
+```bash
+modal run deploy/modal_app.py::setup     # registers the extractor in the GPU's Ollama, pulls qwen3.5:2b
+modal deploy deploy/modal_app.py         # prints the URL of the web page
+```
 
 ## Setup
 
@@ -242,14 +269,14 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [x] Statements from other countries: ESEF training data, currency-aware prompt (v4)
 - [x] Validation rules, SQLite storage, hybrid retrieval
 - [x] End-to-end pipeline: PDF to stored, validated figures
-- [ ] Embedding fine-tuning for retrieval
+- [x] Embedding fine-tuning for retrieval
 - [x] Financial analysis: ratios, DuPont, Altman Z'', Piotroski F, red flags, peer statistics
 - [x] Valuation: P/E, P/B, EV/EBITDA, EV/revenue and FCF yield against sector peers
 - [x] PDF company report: 17 charts, DuPont, working capital, solvency, cash quality, peers, checked summary
 - [x] Chat: questions answered from the report pages and validated figures, with page citations
 - [x] FastAPI backend with job status tracking
 - [x] Web frontend: company view, comparison, uploads
-- [ ] Deployment
+- [x] Deployment: Docker Compose (tested); Modal setup with a GPU only during processing (`deploy/modal_app.py`, not yet run)
 
 ## Documentation
 

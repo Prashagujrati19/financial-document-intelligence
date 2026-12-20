@@ -103,7 +103,12 @@ class Question(BaseModel):
 def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | str = DATA / "uploads",
                classifier: Callable[[], Classifier] = _default_classifier,
                extractor: Callable[[], Extractor] = _default_extractor,
-               summary_model: str | None = SUMMARY_MODEL) -> FastAPI:
+               summary_model: str | None = SUMMARY_MODEL,
+               submit: Callable[[str, Path, str, str, int], None] | None = None,
+               refresh_job: Callable[[Store, str], None] | None = None) -> FastAPI:
+    """submit and refresh_job replace the in-process worker when reports are processed
+    elsewhere (deploy/modal_app.py): submit starts a job, refresh_job brings a job's row up
+    to date (and imports the finished document) before it is read."""
     db_path, upload_dir = Path(db_path), Path(upload_dir)
     # Request handlers are all `async def`, so they run one at a time on the event
     # loop and can share this connection; the job thread opens its own.
@@ -189,7 +194,7 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
         pdf = upload_dir / f"{job_id}.pdf"
         pdf.write_bytes(data)
         store.create_job(job_id, doc_id)
-        worker.submit(job_id, pdf, doc_id, company.strip(), fiscal_year)
+        (submit or worker.submit)(job_id, pdf, doc_id, company.strip(), fiscal_year)
         return {"job_id": job_id, "doc_id": doc_id, "status": "queued"}
 
     @app.get("/api/analysis")
@@ -252,6 +257,8 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
 
     @app.get("/api/jobs/{job_id}")
     async def job(job_id: str) -> dict:
+        if refresh_job is not None:
+            refresh_job(store, job_id)
         row = store.job(job_id)
         if row is None:
             raise HTTPException(404, f"no job {job_id!r}")

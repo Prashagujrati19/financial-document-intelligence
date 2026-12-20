@@ -207,6 +207,37 @@ class Store:
                            "parsed": bool(r["parsed"])} for r in self.conn.execute(sql, (doc_id,))]
 
     # ------------------------------------------------------------------ jobs
+    def import_document(self, other: Path | str, doc_id: str) -> None:
+        """Copy one processed document from another database file into this one, replacing any
+        earlier copy. Used when a report is processed in another container (deploy/modal_app.py)
+        so that only one process writes to the main database."""
+        tables = {t: [r["name"] for r in self.conn.execute(f"PRAGMA table_info({t})")]
+                  for t in ("documents", "pages", "statements", "facts", "issues")}
+        self.conn.execute("ATTACH DATABASE ? AS other", (str(other),))
+        try:
+            with self.conn:
+                self.conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
+                for t in ("documents", "pages"):
+                    cols = ", ".join(c for c in tables[t] if c in self._columns("other", t))
+                    self.conn.execute(f"INSERT INTO {t} ({cols}) SELECT {cols} FROM other.{t} WHERE doc_id = ?",
+                                      (doc_id,))
+                offset = self.conn.execute("SELECT COALESCE(MAX(id), 0) FROM statements").fetchone()[0]
+                cols = [c for c in tables["statements"] if c != "id"]
+                self.conn.execute(
+                    f"INSERT INTO statements (id, {', '.join(cols)}) SELECT id + ?, {', '.join(cols)} "
+                    "FROM other.statements WHERE doc_id = ?", (offset, doc_id))
+                for t in ("facts", "issues"):
+                    cols = [c for c in tables[t] if c != "statement_id"]
+                    self.conn.execute(
+                        f"INSERT INTO {t} (statement_id, {', '.join(cols)}) SELECT statement_id + ?, "
+                        f"{', '.join(cols)} FROM other.{t} WHERE statement_id IN "
+                        "(SELECT id FROM other.statements WHERE doc_id = ?)", (offset, doc_id))
+        finally:
+            self.conn.execute("DETACH DATABASE other")
+
+    def _columns(self, schema: str, table: str) -> set[str]:
+        return {r["name"] for r in self.conn.execute(f"PRAGMA {schema}.table_info({table})")}
+
     def create_job(self, job_id: str, doc_id: str | None = None) -> None:
         with self.conn:
             self.conn.execute("INSERT INTO jobs VALUES (?, ?, 'queued', NULL, 0, NULL, ?, ?)",

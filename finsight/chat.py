@@ -26,11 +26,14 @@ from pathlib import Path
 
 import numpy as np
 
-from finsight.config import PAGES_DIR, PROCESSED
+from finsight.config import PAGES_DIR, PROCESSED, ROOT
 from finsight.retrieval.index import DEFAULT_EMBEDDER, Chunk, HybridIndex, chunk_pages, load_pages
 from finsight.storage.db import Store
 
 MODEL = os.environ.get("FINSIGHT_CHAT_MODEL", "qwen3.5:2b")
+# the embedder fine-tuned for financial filings (scripts/finetune_embedder.py), when downloaded
+TUNED_EMBEDDER = ROOT / "checkpoints" / "bge-small-finsight"
+EMBEDDER = str(TUNED_EMBEDDER) if TUNED_EMBEDDER.exists() else DEFAULT_EMBEDDER
 VECTORS = PROCESSED / "vectors"
 TOP_K = 6
 FIGURE_YEARS = 2       # latest years of figures given for a numeric question
@@ -96,7 +99,7 @@ def unsupported_numbers(answer: str, sources: list[str], years: set[int] = froze
 
 
 class Chat:
-    def __init__(self, store: Store, embedder: str = DEFAULT_EMBEDDER, model: str = MODEL,
+    def __init__(self, store: Store, embedder: str = EMBEDDER, model: str = MODEL,
                  vectors_dir: Path = VECTORS, pages_dir: Path = PAGES_DIR):
         self.store, self.embedder, self.model = store, embedder, model
         self.vectors_dir, self.pages_dir = vectors_dir, pages_dir
@@ -111,7 +114,7 @@ class Chat:
         return load_pages(self.pages_dir, [doc_id])   # reports stored before pages kept their text
 
     def _vectors(self, doc_id: str, chunks: list[Chunk], model) -> np.ndarray:
-        path = self.vectors_dir / f"{doc_id}.{self.embedder.split('/')[-1]}.npy"
+        path = self.vectors_dir / f"{doc_id}.{Path(self.embedder).name}.npy"
         if path.exists():
             v = np.load(path)
             if len(v) == len(chunks):

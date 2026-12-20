@@ -42,3 +42,6 @@ Thumbs.db
 
 # The released extractor adapter is small enough to keep in the repository
 !models/*/adapter_model.safetensors
+
+# Modal login for deployment (token)
+.modal/
