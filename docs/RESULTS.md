@@ -16,8 +16,9 @@ every number are in [results/](../results).
 | | Held-out companies' NSE tables, original and annual-report layout | 100% exact on both |
 | | Figures not printed on the page (hallucinations) | 0 on every test set |
 | Page classification, DistilBERT | Four FY2026 reports, 2,113 pages | Macro-F1 0.995 ± 0.003; not significantly better than a 1M-parameter MLP |
-| Validation rules | 438 statements with one injected error each | No false alarms; 57% of injected errors caught |
+| Validation rules | 394 statements with one injected error each | No false alarms; 56% of injected errors caught |
 | Retrieval, BM25 | 82 questions over eight reports | MRR 0.384; hybrid retrieval with a general-purpose embedder does not beat it |
+| End-to-end pipeline | All ten annual reports | All six primary statements found in every report; 910 figures stored, 48 held back by validation |
 
 ---
 
@@ -230,6 +231,10 @@ step 250 and 1.7e-5 at step 400. The selected checkpoint is from step 400.
   whose layout the text extraction breaks, are outside what was tested.
 * **Single training run.** v3 was trained once with one seed; run-to-run variance of the
   fine-tune is not measured.
+* **Lines that are not printed.** The test sets score only figures printed on the page. When a
+  line is missing from a statement (most Indian balance sheets have no "Total liabilities"), the
+  model returns a neighbouring subtotal instead of null. Validation catches this in every case seen
+  so far (Section 3), but the rate is not measured.
 
 ---
 
@@ -267,30 +272,49 @@ Details, per-class scores and calibration: [results/page_classification/summary.
 ## 3. Validation rules
 
 Extracted statements are checked by rules from accounting identities and plausibility: total
-assets equal equity plus liabilities, total income equals revenue plus other income, components do
-not exceed their totals, balance-sheet items are not negative, profit before tax does not exceed
-revenue, year-to-date figures are not below the quarter's, and no figure changes implausibly
-between the periods of one statement. Figures named in a failed check are stored as flagged and
-left out of analysis.
+assets equal equity plus liabilities, total income equals revenue plus other income (allowing up
+to 3% more for a further income line, see below), components do not exceed their totals,
+balance-sheet items are not negative, profit before tax does not exceed revenue, year-to-date
+figures are not below the quarter's, and no figure changes implausibly between the periods of one
+statement. Figures named in a failed check are stored as flagged and left out of analysis.
 
-The rules were tested on 438 statements built from NSE filings with correct XBRL figures. One
-error of each kind was injected into each statement in turn.
+The rules were tested on 394 statements from the training, validation and NSE test filings, with
+correct XBRL figures. One error of each kind was injected into each statement in turn.
 
 | Measure | Result |
 |---|---|
-| False alarms on the correct statements | 0 of 438 |
-| Unit slip (figure scaled by 10x or more) | 80% detected |
-| Sign flip | 68% |
-| Extra digit | 67% |
-| Dropped digit | 55% |
-| Figure from the wrong row | 55% |
-| Two adjacent digits transposed | 19% |
-| **All injected errors** | **57%** |
+| False alarms on the correct statements | 0 of 394 |
+| Unit slip (figure scaled by 10x or more) | 79% detected |
+| Extra digit | 71% |
+| Sign flip | 67% |
+| Figure from the wrong row | 50% |
+| Dropped digit | 47% |
+| Two adjacent digits transposed | 20% |
+| **All injected errors** | **56%** |
 
-Detection is higher on balance sheets (for example, 93% of unit slips and every sign flip), where
-the balance identity ties most figures together, than on profit and loss statements (72% and 50%).
-Errors in figures that no identity constrains, such as other income, cannot be detected by rules.
-The rules therefore complement the model's accuracy rather than replace it.
+Detection is higher on balance sheets (96% of unit slips and every sign flip), where the balance
+identity ties most figures together, than on profit and loss statements (69% and 48%). Errors in
+figures that no identity constrains cannot be detected by rules, so the rules complement the
+model's accuracy rather than replace it.
+
+**Two changes after running the full reports.** Running the ten annual reports through the
+pipeline showed two cases where the first version of the rules held back correct figures:
+
+* Mahindra & Mahindra prints a further income line ("Income from investments related to
+  subsidiaries, associates and joint ventures") between revenue and other income, so its total
+  income exceeds revenue plus other income by up to 2.4%. The rule flagged correct revenue, other
+  income and total income on every M&M profit and loss statement. Total income may now exceed the
+  sum by up to 3%, but never fall short of it.
+* Most Indian balance sheets print no "Total liabilities" line. The model then returns a
+  neighbouring total in its place: the "Total equity and liabilities" figure, or the non-current
+  liabilities subtotal. The balance identity caught both but flagged total assets and equity with
+  them. Now, when total liabilities equals total assets, or when total liabilities plus current
+  liabilities make up assets less equity, only total liabilities is flagged, and the component
+  checks against total liabilities are skipped.
+
+On the same 394 statements, the first version of the rules detected 57.3% of injected errors and
+the current version 55.7%; the loss is in dropped digits and sign flips in other income that now
+fall inside the 3% allowance. Neither version raises a false alarm on the test filings.
 
 ## 4. Retrieval
 
@@ -333,7 +357,55 @@ which fails the total-income and profit-within-revenue checks and a year-on-year
 The flagged figures are stored but left out of analysis, so the wrong revenue does not reach the
 ratios or the report. All other 38 current-year figures passed every check.
 
-## 6. Reproducing these numbers
+**All ten reports.** Every report was run the same way (`python scripts/process_report.py --all`).
+Each took 63–111 s, and in each the classifier found all six primary statements (standalone and
+consolidated balance sheet, profit and loss, cash flow).
+
+| | Figures stored | Held back by validation |
+|---|---|---|
+| Mahindra & Mahindra, FY2024–FY2026 | 276 | 16 |
+| Maruti Suzuki, FY2024–FY2026 | 266 | 16 |
+| Tata Motors, FY2024–FY2025 | 184 | 8 |
+| Tata Motors Passenger Vehicles and Commercial Vehicles, FY2026 | 184 | 8 |
+| **Total** | **910** | **48** |
+
+28 of the 48 are total liabilities read from another total (Section 3). 16 come from the two
+Maruti revenue errors in Section 1.6. The last 4 are M&M's FY2024 standalone balance sheet, where
+total assets and equity fail the balance identity together with total liabilities.
+
+## 6. Company report
+
+`scripts/make_report.py` (and the "Download PDF report" button in the web page, through
+`GET /api/report`) turns the stored figures for one company into a PDF of three pages:
+
+* a summary paragraph and four headline figures;
+* charts of revenue and net profit by year, and of margins and returns;
+* the key figures, each year with the printed page numbers of the annual report it was read from;
+  figures taken from the prior-year column of the following year's report are marked;
+* sixteen ratios (margins, returns, leverage, liquidity, cash conversion, Piotroski F-score), red
+  flags, and a table of the figures held back by validation with the check each one failed.
+
+Everything except the summary is computed in Python from the validated figures. The summary is
+written by the base Qwen3.5-2B from a list of the same figures, then checked sentence by sentence;
+a sentence is removed if it:
+
+* contains a number that is not in the list;
+* describes a change in the wrong direction ("expanded from 20.2% to 19.5%"), or as good when it
+  is bad ("debt to equity improved" for a rise);
+* calls a figure that moved by more than 5% stable;
+* presents the previous year's value as a threshold.
+
+If fewer than three sentences remain, a summary built from the figures alone is used instead.
+
+On the five companies, the first version of the check (numbers, and the direction of revenue
+and profit growth only) passed every sentence. Reading the summaries found three that described a
+ratio's change in the wrong direction and one that called the previous year's interest coverage a
+threshold. The current check removed 0–2 sentences per summary, and none of the remaining
+sentences states a change in the wrong direction. Some wording is still loose ("interest coverage
+remained robust"). With the model already loaded, a report takes about 7 s, almost all of it the
+summary.
+
+## 7. Reproducing these numbers
 
 ```bash
 # extraction data and evaluation sets
@@ -356,4 +428,8 @@ python scripts/plot_extraction.py         # figures
 python scripts/train_page_classifiers.py
 python scripts/evaluate_validation.py
 python scripts/evaluate_retrieval.py
+
+# all ten reports, then one PDF report per company
+python scripts/process_report.py --all
+python scripts/make_report.py --all
 ```

@@ -121,13 +121,13 @@ DistilBERT is not significantly better than the MLP (McNemar p = 1.0; the two di
 0.64 while the MLP keeps 0.98. With only 10–20 training pages per statement type, DistilBERT needs
 the rare classes oversampled; without it, it labels every statement page as a cash flow statement.
 
-**Validation rules** (438 statements extracted from NSE filings, one error injected at a time)
+**Validation rules** (394 statements from NSE filings, one error injected at a time)
 
 | | Rate |
 |---|---|
 | False alarms on correct statements | 0.000 |
-| Errors detected: unit slip / sign flip / extra digit | 0.80 / 0.68 / 0.67 |
-| Errors detected: dropped digit / wrong row / transposed digits | 0.55 / 0.55 / 0.19 |
+| Errors detected: unit slip / extra digit / sign flip | 0.79 / 0.71 / 0.67 |
+| Errors detected: wrong row / dropped digit / transposed digits | 0.50 / 0.47 / 0.20 |
 
 **Retrieval** (82 questions over eight reports, answer pages checked by hand; bge-small-en-v1.5 base)
 
@@ -166,10 +166,17 @@ ollama pull qwen3.5:2b
 # process one annual report end to end (needs the extractor model in Ollama)
 python scripts/process_report.py --pdf <report.pdf> --doc-id MSIL_FY2026 --company "Maruti Suzuki" --fiscal-year 2026
 
-# API: upload a report, poll its job, read the figures with their source pages
+# or all ten reports; --revalidate re-runs the checks on stored output without the model
+python scripts/process_report.py --all
+
+# PDF report per company: charts, figures with page references, ratios, red flags, summary
+python scripts/make_report.py --company "Maruti Suzuki"     # or --all; --no-model for a template summary
+
+# API and web page (http://127.0.0.1:8000): companies, comparison, uploads, report download
 uvicorn finsight.api.app:app
 #   POST /api/reports (multipart: file, doc_id, company, fiscal_year) -> job_id
-#   GET  /api/jobs/{job_id}, /api/documents, /api/documents/{doc_id}/facts | /issues | /pages
+#   GET  /api/jobs/{job_id}, /api/documents, /api/documents/{doc_id}/facts | /issues | /pages | /pdf
+#   GET  /api/analysis?scope=consolidated, /api/report?company=...&scope=consolidated (PDF)
 
 # tests
 .venv/Scripts/python.exe -m pytest tests
@@ -191,9 +198,11 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [ ] Embedding fine-tuning for retrieval
 - [x] Financial analysis: ratios, DuPont, Altman Z'', Piotroski F, red flags, peer statistics
 - [ ] Valuation
-- [ ] Report generation and chat interface
+- [x] PDF company report: charts, figures with page references, ratios, checked summary
+- [ ] Chat interface
 - [x] FastAPI backend with job status tracking
-- [ ] Web frontend, deployment
+- [x] Web frontend: company view, comparison, uploads
+- [ ] Deployment
 
 ## Documentation
 
