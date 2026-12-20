@@ -28,9 +28,12 @@ DOWN = re.compile(r"\b(fell|fall\w*|declin\w*|decreas\w*|lower|down|drop\w*|dip\
                   re.I)
 GOOD = re.compile(r"\b(improv\w*|strengthen\w*|better|healthier)\b", re.I)
 BAD = re.compile(r"\b(worsen\w*|deteriorat\w*|weaken\w*|poorer)\b", re.I)
-STEADY = re.compile(r"\b(stable|steady|unchanged|flat|little changed|broadly similar|held steady)\b", re.I)
+STEADY = re.compile(r"\b(stable|stability|steady|unchanged|flat|little changed|broadly similar|held steady)\b",
+                    re.I)
+SLIGHT = re.compile(r"\b(slight\w*|marginal\w*)\b", re.I)
 THRESHOLD = re.compile(r"\b(threshold|benchmark|target|limit)\b", re.I)
 STEADY_LIMIT = 0.05   # a change of more than 5% is not "stable"
+SLIGHT_LIMIT = 0.15   # nor is one of more than 15% "slight"
 # a clause: the stretch of a sentence that one verb most likely describes
 CLAUSE = re.compile(r",|;|\b(?:while|whereas|but|although|though|alongside|and)\b", re.I)
 
@@ -125,6 +128,23 @@ def _contradicts(clause: str, goes_up: bool, gets_better: bool | None) -> bool:
     return gets_better is not None and ((good and not bad and not gets_better) or (bad and not good and gets_better))
 
 
+def _overall_contradicts(sentence: str, given: list[Fact]) -> bool:
+    """A sentence that calls its figures better (or worse) when every one of them moved the other way.
+
+    Catches wording spread over a sentence: "debt to equity of 0.59x and a current ratio
+    of 0.84x, both showing slight improvements", when both got worse.
+    """
+    nums = [abs(n) for n in _numbers(sentence)]
+    moved = [f for f in given if f.current is not None and f.prior is not None and f.current != f.prior
+             and _has(nums, f.current)]
+    effects = {(f.current > f.prior) == f.higher_is_better for f in moved}
+    if len(effects) != 1:
+        return False
+    better = effects.pop()
+    good, bad = bool(GOOD.search(sentence)), bool(BAD.search(sentence))
+    return (good and not bad and not better) or (bad and not good and better)
+
+
 def check(text: str, given: list[Fact], years: set[int]) -> tuple[list[str], list[str]]:
     """Split text into sentences; return (kept, dropped).
 
@@ -150,10 +170,12 @@ def check(text: str, given: list[Fact], years: set[int]) -> tuple[list[str], lis
                     if _has(nums, fact.current):
                         goes_up = fact.current > fact.prior
                         ok = ok and not _contradicts(clause, goes_up, goes_up == fact.higher_is_better)
-                        moved = abs(fact.current - fact.prior) / max(abs(fact.prior), 1e-9) > STEADY_LIMIT
-                        ok = ok and not (moved and STEADY.search(clause))
+                        moved = abs(fact.current - fact.prior) / max(abs(fact.prior), 1e-9)
+                        ok = ok and not (moved > STEADY_LIMIT and STEADY.search(clause))
+                        ok = ok and not (moved > SLIGHT_LIMIT and SLIGHT.search(clause))
                     if _has(nums, fact.prior) and THRESHOLD.search(clause):
                         ok = False   # last year's value is not a threshold
+        ok = ok and not _overall_contradicts(s, given)
         (kept if ok else dropped).append(s)
     return kept, dropped
 

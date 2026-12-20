@@ -64,3 +64,15 @@ def test_a_shortened_company_name_is_written_in_full():
     assert full_name("Tata Motors reported growth.", name) == "Tata Motors Commercial Vehicles reported growth."
     assert full_name("Tata Motors Commercial Vehicles grew.", name) == "Tata Motors Commercial Vehicles grew."
     assert full_name("Tata Motors grew.", "Tata Motors") == "Tata Motors grew."
+
+
+def test_improvement_wording_spread_over_a_sentence_and_slight_changes():
+    facts = [Fact("Debt to equity, FY2026: 0.59x (FY2025: 0.51x)", current=0.59, prior=0.51, higher_is_better=False),
+             Fact("Current ratio, FY2026: 0.84x (FY2025: 0.96x)", current=0.84, prior=0.96),
+             Fact("Interest coverage, FY2026: 14.71x (FY2025: 10.93x)", current=14.71, prior=10.93)]
+    text = ("Debt to equity was 0.59x and the current ratio 0.84x, both showing slight improvements. "
+            "Debt to equity rose to 0.59x but interest coverage improved to 14.71x. "
+            "Interest coverage rose slightly to 14.71x.")
+    kept, dropped = check(text, facts, {2025, 2026})
+    assert kept == ["Debt to equity rose to 0.59x but interest coverage improved to 14.71x."]
+    assert len(dropped) == 2
