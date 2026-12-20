@@ -22,12 +22,17 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from finsight.analysis.reports import analyse
 from finsight.config import DATA
 from finsight.extraction.nse import METRICS
 from finsight.pipeline import Classifier, Extractor, run
+from finsight.report.data import gather
+from finsight.report.pdf import render as render_pdf
+from finsight.report.summary import MODEL as SUMMARY_MODEL
+from finsight.report.summary import write as write_summary
 from finsight.storage.db import Store
 
 DOC_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
@@ -90,7 +95,8 @@ class Worker:
 
 def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | str = DATA / "uploads",
                classifier: Callable[[], Classifier] = _default_classifier,
-               extractor: Callable[[], Extractor] = _default_extractor) -> FastAPI:
+               extractor: Callable[[], Extractor] = _default_extractor,
+               summary_model: str | None = SUMMARY_MODEL) -> FastAPI:
     db_path, upload_dir = Path(db_path), Path(upload_dir)
     # Request handlers are all `async def`, so they run one at a time on the event
     # loop and can share this connection; the job thread opens its own.
@@ -176,6 +182,32 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
         store.create_job(job_id, doc_id)
         worker.submit(job_id, pdf, doc_id, company.strip(), fiscal_year)
         return {"job_id": job_id, "doc_id": doc_id, "status": "queued"}
+
+    @app.get("/api/analysis")
+    async def analysis(scope: str = "consolidated", company: str | None = None) -> list[dict]:
+        """Figures (INR crore), ratios and red flags per company and fiscal year."""
+        if scope not in ("consolidated", "standalone"):
+            raise HTTPException(422, "scope is consolidated or standalone")
+        return [y.as_dict() for y in analyse(store, scope=scope) if company is None or y.company == company]
+
+    @app.get("/api/report")
+    def report_pdf(company: str, scope: str = "consolidated", summary: str = "model") -> Response:
+        """The PDF analysis report for one company. Runs in a worker thread with its own
+        connection, because writing the summary takes the language model several seconds."""
+        if scope not in ("consolidated", "standalone") or summary not in ("model", "template"):
+            raise HTTPException(422, "scope is consolidated or standalone; summary is model or template")
+        own = Store(db_path)
+        try:
+            rep = gather(own, company, scope)
+            text = write_summary(rep, model=summary_model if summary == "model" else None)
+            pdf = render_pdf(rep, text)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        finally:
+            own.close()
+        name = re.sub(r"[^A-Za-z0-9]+", "_", company).strip("_")
+        return Response(pdf, media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="{name}_{scope}.pdf"'})
 
     @app.get("/api/jobs/{job_id}")
     async def job(job_id: str) -> dict:

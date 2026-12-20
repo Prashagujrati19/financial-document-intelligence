@@ -19,6 +19,11 @@ checkpoints/
 qdrant_storage/
 *.sqlite
 *.db
+*.db-shm
+*.db-wal
+
+# Generated reports
+reports/
 
 # Local notes and build artefacts
 PROJECT.md

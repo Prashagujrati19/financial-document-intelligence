@@ -8,17 +8,71 @@
 </head>
 <body>
 <header>
-  <h1>FinSight</h1>
-  <p>Figures read from annual reports, each linked to the page it was taken from.</p>
+  <div class="brand">
+    <h1>FinSight</h1>
+    <p>Figures read from annual reports, each linked to the page it was taken from.</p>
+  </div>
+  <nav>
+    <button data-view="company" class="active">Companies</button>
+    <button data-view="compare">Compare</button>
+    <button data-view="reports">Reports</button>
+  </nav>
 </header>
 
 <main>
-  <section id="upload-section">
+  <!-- one company over time -->
+  <section id="view-company" class="view">
+    <div class="controls">
+      <div id="company-picker" class="segmented" role="group" aria-label="Company"></div>
+      <label class="inline">Statements
+        <select id="scope">
+          <option value="consolidated">Consolidated</option>
+          <option value="standalone">Standalone</option>
+        </select>
+      </label>
+      <a id="download-report" class="button" href="#">Download PDF report</a>
+      <span id="report-status" class="muted small"></span>
+    </div>
+    <p id="company-empty" class="muted" hidden>No processed reports yet. Upload one under Reports.</p>
+    <div id="company-body" hidden>
+      <div id="tiles" class="tiles"></div>
+      <div class="charts">
+        <figure><figcaption>Revenue from operations, INR crore</figcaption><div id="chart-revenue" class="chart"></div></figure>
+        <figure><figcaption>Net profit, INR crore</figcaption><div id="chart-profit" class="chart"></div></figure>
+      </div>
+      <h2>Key figures <span class="muted small">INR crore</span></h2>
+      <div class="table-wrap"><table id="figures"></table></div>
+      <p class="note">Each figure links to the report page it was read from. <span class="prior-mark">*</span> marks a
+        figure read from the prior-year column of the following year's report. Figures that failed a
+        validation check are not shown.</p>
+      <h2>Ratios</h2>
+      <div class="table-wrap"><table id="ratios"></table></div>
+      <h2>Red flags</h2>
+      <div id="flags"></div>
+    </div>
+  </section>
+
+  <!-- companies side by side -->
+  <section id="view-compare" class="view" hidden>
+    <div class="controls">
+      <label class="inline">Statements
+        <select id="compare-scope">
+          <option value="consolidated">Consolidated</option>
+          <option value="standalone">Standalone</option>
+        </select>
+      </label>
+    </div>
+    <p class="note">Each company at its latest fiscal year with a report.</p>
+    <div class="table-wrap"><table id="compare"></table></div>
+  </section>
+
+  <!-- processed reports and upload -->
+  <section id="view-reports" class="view" hidden>
     <h2>Process a report</h2>
     <form id="upload">
       <label>Annual report (PDF) <input type="file" name="file" accept="application/pdf" required></label>
       <label>Document ID <input name="doc_id" placeholder="MSIL_FY2026" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}" required></label>
-      <label>Company <input name="company" placeholder="Maruti Suzuki India" required></label>
+      <label>Company <input name="company" placeholder="Maruti Suzuki" required></label>
       <label>Fiscal year <input name="fiscal_year" type="number" min="1990" max="2100" value="2026" required></label>
       <button type="submit">Upload</button>
     </form>
@@ -26,27 +80,27 @@
       <div class="job-line"><span id="job-stage"></span><span id="job-message"></span></div>
       <progress id="job-progress" max="1" value="0"></progress>
     </div>
-  </section>
 
-  <section>
     <h2>Reports</h2>
     <table id="documents">
       <thead><tr><th>Document</th><th>Company</th><th>Fiscal year</th><th class="num">Pages</th><th>Processed</th></tr></thead>
       <tbody></tbody>
     </table>
     <p id="no-documents" class="muted" hidden>No reports processed yet.</p>
-  </section>
 
-  <section id="detail" hidden>
-    <h2 id="detail-title"></h2>
-    <p id="detail-summary" class="muted"></p>
-    <label class="inline"><input type="checkbox" id="show-flagged"> Show figures that failed a validation check</label>
-    <div id="statements"></div>
-    <h3>Validation issues</h3>
-    <ul id="issues"></ul>
+    <section id="detail" hidden>
+      <h2 id="detail-title"></h2>
+      <p id="detail-summary" class="muted"></p>
+      <label class="inline"><input type="checkbox" id="show-flagged"> Show figures that failed a validation check</label>
+      <div id="statements"></div>
+      <h3>Validation issues</h3>
+      <ul id="issues"></ul>
+    </section>
   </section>
 </main>
 
+<div id="tooltip" role="tooltip" hidden></div>
 <script src="app.js"></script>
+<script src="analysis.js"></script>
 </body>
 </html>

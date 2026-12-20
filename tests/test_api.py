@@ -8,7 +8,7 @@ from test_pipeline import FakeExtractor, _pdf, fake_classifier
 
 def _client(tmp_path, extractor=FakeExtractor):
     app = create_app(tmp_path / "test.db", tmp_path / "uploads",
-                     classifier=lambda: fake_classifier, extractor=extractor)
+                     classifier=lambda: fake_classifier, extractor=extractor, summary_model=None)
     return TestClient(app)
 
 
@@ -60,6 +60,17 @@ def test_upload_is_processed_as_a_job_and_figures_are_served_with_pages(tmp_path
         source = client.get("/api/documents/TEST_FY2026/pdf")
         assert source.status_code == 200 and source.content.startswith(b"%PDF")
         assert "FinSight" in client.get("/").text
+
+        rows = client.get("/api/analysis", params={"scope": "standalone"}).json()
+        fy26 = [r for r in rows if r["fiscal_year"] == 2026][0]
+        assert fy26["company"] == "Test Ltd" and fy26["figures"]["revenue"] == 900.0
+        assert fy26["sources"]["revenue"]["page_nos"] == [3, 4]
+        assert client.get("/api/analysis", params={"scope": "x"}).status_code == 422
+
+        pdf = client.get("/api/report", params={"company": "Test Ltd", "scope": "standalone"})
+        assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+        assert "attachment" in pdf.headers["content-disposition"]
+        assert client.get("/api/report", params={"company": "Nobody"}).status_code == 404
 
 
 def test_failed_job_reports_the_error(tmp_path):
