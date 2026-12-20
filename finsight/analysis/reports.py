@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from finsight.analysis.deep import extended, watch_list
 from finsight.analysis.ratios import ratios, red_flags
 from finsight.storage.db import Store
 
@@ -67,10 +68,11 @@ class Year:
     sources: dict[str, Source] = field(default_factory=dict)
     ratios: dict = field(default_factory=dict)
     red_flags: list[str] = field(default_factory=list)
+    watch: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {"company": self.company, "scope": self.scope, "fiscal_year": self.fiscal_year,
-                "figures": self.figures, "ratios": self.ratios, "red_flags": self.red_flags,
+                "figures": self.figures, "ratios": self.ratios, "red_flags": self.red_flags, "watch": self.watch,
                 "sources": {k: vars(v) for k, v in self.sources.items()}}
 
 
@@ -119,7 +121,23 @@ def collect(store: Store) -> dict[tuple[str, str, int], Year]:
             continue
         year.figures[name] = value
         year.sources[name] = Source(doc["doc_id"], f["page_nos"], not own)
+    for year in years.values():
+        _tax_sign(year.figures)
     return years
+
+
+def _tax_sign(f: dict) -> None:
+    """Take tax printed as a deduction, in brackets, as an expense.
+
+    Some statements print "Tax expense (4,851.93)" under profit before tax. The
+    sign is kept only when it is a real credit: when profit before tax plus the
+    credit comes closer to net profit than profit before tax less it.
+    """
+    tax, pbt, np_ = f.get("tax_expense"), f.get("profit_before_tax"), f.get("net_profit")
+    if tax is None or tax >= 0 or pbt is None or np_ is None:
+        return
+    if abs(pbt - abs(tax) - np_) < abs(pbt + abs(tax) - np_):
+        f["tax_expense"] = abs(tax)
 
 
 def analyse(store: Store, scope: str | None = None) -> list[Year]:
@@ -139,5 +157,9 @@ def analyse(store: Store, scope: str | None = None) -> list[Year]:
         year.ratios = ratios(row, prev_row)
         prev_ratios = ratios(prev_row) if prev_row else None
         year.red_flags = red_flags(row, prev_row, year.ratios, prev_ratios)
+        more = extended(row, prev_row)
+        prev_more = extended(prev_row) if prev_row else None
+        year.watch = watch_list(more, prev_more, year.ratios)
+        year.ratios.update(more)
         out.append(year)
     return out
