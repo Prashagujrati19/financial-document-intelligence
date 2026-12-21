@@ -13,8 +13,10 @@ and Tata Motors — for FY2024 to FY2026.
 > **Status:** every stage works end to end: parsing, page classification, the fine-tuned
 > extractor, validation, storage, analysis, valuation, the PDF report, chat with citations, the
 > API and web page, and Docker deployment. The trained models are on the GitHub releases and
-> [Hugging Face](https://huggingface.co/PrashaGujrati/finsight-models); setup is in [GUIDE.md](GUIDE.md). See
-> [Results](#results), the full [results report](docs/RESULTS.md) and the [Roadmap](#roadmap).
+> [Hugging Face](https://huggingface.co/PrashaGujrati/finsight-models), with ten processed reports in a
+> [demo dataset](https://huggingface.co/datasets/PrashaGujrati/finsight-demo). To run it on your own machine
+> see the [Quick start](#quick-start) and [GUIDE.md](GUIDE.md); results are in [Results](#results), the full
+> [results report](docs/RESULTS.md) and the [Roadmap](#roadmap).
 
 ---
 
@@ -36,8 +38,10 @@ calculations are deterministic Python, and every reported figure carries its sou
 
 In chat, a local model (Qwen3.5-2B by default, `FINSIGHT_CHAT_MODEL` to change it) answers from
 the retrieved page passages and the company's validated figures, citing each by number. Citations
-of sources it was not given are removed, and any number in the answer that appears in no source is
-shown as unsupported, which catches the sums and conversions a small model gets wrong.
+of sources it was not given are removed. Any number in the answer that appears in no source is
+shown as unsupported, which catches the sums and conversions a small model gets wrong, and an amount
+stated in a different unit from the source that holds it (crore for a figure printed in million)
+is flagged as well.
 
 Everything runs locally on open-weight models. No paid API is required.
 
@@ -177,6 +181,24 @@ to 0.442 and recall@5 from 0.304 to 0.577 (`results/retrieval/embedder_finetune.
 with the fine-tuned model now edges past BM25 on MRR (0.399 against 0.384), but the difference is
 not significant on 82 questions.
 
+**Chat and citation checks** (`scripts/eval_chat.py`, `results/chat/`). 39 questions with a known
+answer, one per company, fiscal year and line item (revenue from operations, net profit, total
+assets, operating cash flow), asked with the company selected; the expected figure and its page come
+from the validated figures. 10 further questions are about the reports' text.
+
+| Measure | Result |
+|---|---|
+| Answer states the right figure (within 0.5%) | 31/39 (79.5%); every right answer cites a source |
+| Cited source holds the figure / cites the statement page it was read from | 76.9% / 74.4% |
+| Wrong numbers planted in the right answers (figure changed by 3.7%) caught by the number check | 31/31, no false alarms |
+| Real wrong answers flagged by the checks | 4/8 (all four unit errors); right answers flagged 0/31 |
+| Text questions answered with a citation | 10/10; 17 of 22 sentences with a number are supported by their citations |
+
+The eight wrong answers all quote a number that is in a source: four state an INR million figure
+as crore (flagged by the unit check), two give total revenue for revenue from operations, and two
+give another year's or the standalone operating cash flow. Matching an answer's line item to the
+source's is the next check to build; until then the citation opens the page with the line item.
+
 ## Web page
 
 `uvicorn finsight.api.app:app` serves a single-page app at http://127.0.0.1:8000, plain JavaScript
@@ -190,11 +212,46 @@ with no build step and no external fonts or scripts, so it works offline.
   against peers, and red flags. Clicking any figure opens its source page in a side panel.
 - **Ask the reports.** Questions over all reports, one company, or one report. The answer streams
   in as the model writes it. Numbered citations open the cited page, and numbers that appear in
-  no source are marked.
+  no source, or in a different unit from their source, are marked.
 - **PDF reports.** Builds the written analysis for a company, with the summary written by the
   model or from a template, and shows it in the page for reading or download.
 - **Documents.** Where the statements sit in each report, the extracted statements, and which
   validation checks failed.
+
+## Quick start
+
+Nothing has to be trained or processed: the models and ten processed annual reports are published,
+and the app opens with every figure, chart, PDF report and question ready.
+
+| What | Where |
+|---|---|
+| Models: extractor (GGUF and LoRA adapter), page classifier, search embedder | [Hugging Face](https://huggingface.co/PrashaGujrati/finsight-models) and the GitHub releases |
+| Ten processed reports: database, PDFs, search vectors | [Hugging Face dataset](https://huggingface.co/datasets/PrashaGujrati/finsight-demo) |
+
+**With Docker** (Docker Desktop, about 15 GB of disk; the first start downloads about 5.5 GB):
+
+```bash
+git clone https://github.com/Prashagujrati19/financial-document-intelligence.git
+cd financial-document-intelligence
+docker compose up --build        # then open http://localhost:8000
+```
+
+**With Python** (Python 3.12, [Ollama](https://ollama.com/download), about 10 GB of disk):
+
+```bash
+git clone https://github.com/Prashagujrati19/financial-document-intelligence.git
+cd financial-document-intelligence
+uv venv --python 3.12 .venv
+uv pip install --python .venv/Scripts/python.exe torch --torch-backend=auto
+uv pip install --python .venv/Scripts/python.exe -r requirements-app.txt
+ollama pull qwen3.5:2b
+.venv/Scripts/python.exe scripts/fetch_models.py --demo     # models, registered in Ollama, and the ten reports
+.venv/Scripts/python.exe -m uvicorn finsight.api.app:app    # then open http://127.0.0.1:8000
+```
+
+On Linux and macOS use `.venv/bin/python`. An NVIDIA GPU makes processing new reports and answering
+questions fast; browsing works the same on a CPU. [GUIDE.md](GUIDE.md) covers each page of the app,
+the command line, settings and troubleshooting.
 
 ## Run with Docker
 
@@ -223,10 +280,11 @@ modal run deploy/modal_app.py::setup     # registers the extractor in the GPU's 
 modal deploy deploy/modal_app.py         # prints the URL of the web page
 ```
 
-## Setup
+## Development setup
 
-Requirements: Python 3.12, an NVIDIA GPU with CUDA for local training of the smaller models, and
-[Ollama](https://ollama.com) for local inference.
+For training and evaluation as well as running the app. Requirements: Python 3.12, an NVIDIA GPU
+with CUDA for local training of the smaller models, and [Ollama](https://ollama.com) for local
+inference.
 
 ```bash
 uv venv --python 3.12 .venv
@@ -234,7 +292,8 @@ uv pip install --python .venv/Scripts/python.exe torch torchvision --torch-backe
 uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 ollama pull qwen3.5:2b
 
-# trained models from the GitHub releases: page classifier and extractor (registered in Ollama)
+# trained models from the GitHub releases: page classifier, embedder and extractor (registered
+# in Ollama); --source hf for Hugging Face, --demo for the ten processed reports
 python scripts/fetch_models.py
 
 # verify the environment
@@ -297,11 +356,13 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [x] PDF company report: 17 charts, DuPont, working capital, solvency, cash quality, peers, checked summary
 - [x] Chat: questions answered from the report pages and validated figures, with page citations
 - [x] FastAPI backend with job status tracking
-- [x] Web frontend: company view, comparison, uploads
-- [x] Deployment: Docker Compose (tested); Modal setup with a GPU only during processing (`deploy/modal_app.py`, not yet run)
+- [x] Web frontend: uploads with live progress, company view, comparison, streamed cited answers, PDF report studio
+- [x] Chat evaluation: answer accuracy, citation support, number and unit checks (`scripts/eval_chat.py`)
+- [x] Deployment: Docker Compose (tested); models and demo reports on Hugging Face; Modal setup with a GPU only during processing (`deploy/modal_app.py`, not yet run)
 
 ## Documentation
 
+- [GUIDE.md](GUIDE.md) — setting up and using FinSight on your own machine
 - [docs/DESIGN.md](docs/DESIGN.md) — architecture, design decisions and evaluation plan
 - [docs/RESULTS.md](docs/RESULTS.md) — results of every evaluated component
 - [docs/INTERNATIONAL.md](docs/INTERNATIONAL.md) — extraction on European and US reports, v3 and v4 compared
