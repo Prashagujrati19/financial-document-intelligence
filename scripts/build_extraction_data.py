@@ -17,12 +17,11 @@ All renderings of a table stay in the same split.
 Output: data/processed/extraction/{train,val,test,test_report}.jsonl, one chat
 example per line. test_report holds the test tables in annual-report layout.
 
-With --international the set also takes in the statements of US 10-K reports and
-European ESEF reports (finsight/extraction/ixbrl.py; downloaded by
-scripts/download_sec_filings.py and scripts/download_esef_filings.py), written to
+With --international the set also takes in the statements of European ESEF reports
+(finsight/extraction/ixbrl.py; downloaded by scripts/download_esef_filings.py), written to
 data/processed/extraction_v4 with the second prompt version. These are split by
-company as well: Tesla and seven other US companies, and about a tenth of the
-European companies, are held out entirely (test_intl.jsonl).
+company as well: about a tenth of the European companies are held out entirely
+(test_intl.jsonl).
 """
 
 from __future__ import annotations
@@ -53,8 +52,6 @@ EXTRA_RENDERINGS = 2
 COMPARATIVE_EXTRA_RENDERINGS = 2
 SEED = 7
 
-INTL_TEST_TICKERS = {"TSLA", "F", "KO", "PFE", "CAT", "XOM", "NFLX", "DUK"}
-INTL_VAL_TICKERS = {"GM", "HD"}
 MAX_PROMPT_CHARS = 9000   # about 3,000 tokens of table, leaving room for the reply within 3,840
 
 
@@ -64,16 +61,10 @@ def esef_split(lei: str) -> str:
 
 
 def international(version: int, keep=None) -> list[tuple[str, dict]]:
-    """(split, record) for every statement table of the downloaded 10-K and ESEF reports.
+    """(split, record) for every statement table of the downloaded ESEF reports.
 
     keep(company, name) -> bool limits the reports used."""
     sources = []
-    sec = DATA / "raw" / "ixbrl" / "sec" / "manifest.csv"
-    if sec.exists():
-        for r in csv.DictReader(sec.open(encoding="utf-8")):
-            split = ("test_intl" if r["ticker"] in INTL_TEST_TICKERS
-                     else "val" if r["ticker"] in INTL_VAL_TICKERS else "train")
-            sources.append((split, "US", r["ticker"], r["file"], r["company"]))
     esef = DATA / "raw" / "ixbrl" / "esef" / "manifest.csv"
     if esef.exists():
         for r in csv.DictReader(esef.open(encoding="utf-8")):
@@ -125,7 +116,7 @@ def write_unseen() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--international", action="store_true",
-                    help="add 10-K and ESEF statements and use the second prompt version")
+                    help="add ESEF statements and use the second prompt version")
     ap.add_argument("--unseen", action="store_true",
                     help="write extraction_v4/test_unseen.jsonl only: statements of every downloaded company "
                          "that is in neither train.jsonl nor val.jsonl of extraction_v4 (reports downloaded "

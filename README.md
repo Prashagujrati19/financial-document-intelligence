@@ -268,18 +268,6 @@ so the page opens with data in it. The database and uploads are kept in the `dat
 volume. Without a GPU the models run on the CPU, which makes processing a report slow; the compose
 file has a commented block for an NVIDIA GPU. [GUIDE.md](GUIDE.md) has the full setup.
 
-### On Modal (GPU only while a report is processed)
-
-`deploy/modal_app.py` runs the web page on a CPU container and starts a T4 GPU only when a report
-is uploaded; the GPU stops two minutes after the job. Modal needs a payment method on the account
-before it runs GPU functions. The models, the ten reports and a starting database can be uploaded
-to the volumes with `modal volume put`; then:
-
-```bash
-modal run deploy/modal_app.py::setup     # registers the extractor in the GPU's Ollama, pulls qwen3.5:2b
-modal deploy deploy/modal_app.py         # prints the URL of the web page
-```
-
 ## Development setup
 
 For training and evaluation as well as running the app. Requirements: Python 3.12, an NVIDIA GPU
@@ -358,7 +346,7 @@ On Windows, Qwen3.5's linear-attention kernels additionally need `triton-windows
 - [x] FastAPI backend with job status tracking
 - [x] Web frontend: uploads with live progress, company view, comparison, streamed cited answers, PDF report studio
 - [x] Chat evaluation: answer accuracy, citation support, number and unit checks (`scripts/eval_chat.py`)
-- [x] Deployment: Docker Compose (tested); models and demo reports on Hugging Face; Modal setup with a GPU only during processing (`deploy/modal_app.py`, not yet run)
+- [x] Deployment: Docker Compose (tested); models and demo reports on Hugging Face
 
 ## Documentation
 

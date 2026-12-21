@@ -79,8 +79,7 @@ Companies are assigned to a split by a hash of their LEI, so no company appears 
 The training set was frozen before the reports from Austria, Belgium, Norway, Poland and Portugal
 were downloaded; none of those countries is in training or validation.
 
-US 10-K filings are not in the training data: EDGAR requires a contact address on every request,
-and the downloader (`scripts/download_sec_filings.py`) is ready but was not run.
+US 10-K filings are not in the training data.
 
 ## Training
 
