@@ -11,7 +11,8 @@ checkpoints/bge-small-finsight               search embedder used by chat (relea
 
 Files already present are kept. The extractor is registered in Ollama as
 finsight-extractor-v4 when the ollama command is available. The Hugging Face repo holds the same
-three folders under the same names (FINSIGHT_HF_REPO overrides its name).
+three folders under the same names (FINSIGHT_HF_REPO overrides its name). The demo reports come
+from a Hugging Face dataset repo (FINSIGHT_HF_DEMO).
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ EMBEDDER = CHECKPOINTS / "bge-small-finsight"
 EXTRACTOR_DIR = CHECKPOINTS / "extractor_gguf_v4"
 GGUF = "finsight-extractor-q8_0.gguf"
 HF_REPO = os.environ.get("FINSIGHT_HF_REPO", "PrashaGujrati/finsight-models")
-HF_SPACE = os.environ.get("FINSIGHT_HF_SPACE", "PrashaGujrati/finsight")
+HF_DEMO = os.environ.get("FINSIGHT_HF_DEMO", "PrashaGujrati/finsight-demo")
 DATA = ROOT / "data"
 
 
@@ -102,15 +103,15 @@ def fetch_from_hf(repo: str) -> Path:
     return EXTRACTOR_DIR / "Modelfile"
 
 
-def fetch_demo(space: str) -> None:
-    """The processed reports of the demo Space: their database (figures, checks, page text),
+def fetch_demo(repo: str) -> None:
+    """The processed reports in the demo dataset repo: their database (figures, checks, page text),
     PDFs (to seed/reports) and search vectors. An existing database with reports is kept."""
     import sqlite3
 
     from huggingface_hub import snapshot_download
 
-    print(f"downloading the demo reports from huggingface.co/spaces/{space}")
-    snapshot_download(space, repo_type="space", local_dir=ROOT, allow_patterns=["seed/*"])
+    print(f"downloading the demo reports from huggingface.co/datasets/{repo}")
+    snapshot_download(repo, repo_type="dataset", local_dir=ROOT, allow_patterns=["seed/*"])
     seed, db = ROOT / "seed", DATA / "finsight.db"
     have = 0
     if db.exists():
@@ -139,10 +140,10 @@ def main() -> int:
     ap.add_argument("--source", choices=["github", "hf"], default="github", help="where to download from")
     ap.add_argument("--hf-repo", default=HF_REPO, help="Hugging Face model repo for --source hf")
     ap.add_argument("--demo", action="store_true", help="also download the processed demo reports")
-    ap.add_argument("--hf-space", default=HF_SPACE, help="Space that holds the demo reports")
+    ap.add_argument("--hf-demo", default=HF_DEMO, help="Hugging Face dataset repo that holds the demo reports")
     args = ap.parse_args()
     if args.demo:
-        fetch_demo(args.hf_space)
+        fetch_demo(args.hf_demo)
     if args.source == "hf":
         modelfile = fetch_from_hf(args.hf_repo)
     else:

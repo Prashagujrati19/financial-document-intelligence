@@ -12,7 +12,8 @@ and Tata Motors — for FY2024 to FY2026.
 
 > **Status:** every stage works end to end: parsing, page classification, the fine-tuned
 > extractor, validation, storage, analysis, valuation, the PDF report, chat with citations, the
-> API and web page, and Docker deployment. The trained models are on the GitHub releases. See
+> API and web page, and Docker deployment. The trained models are on the GitHub releases and
+> [Hugging Face](https://huggingface.co/PrashaGujrati/finsight-models); setup is in [GUIDE.md](GUIDE.md). See
 > [Results](#results), the full [results report](docs/RESULTS.md) and the [Roadmap](#roadmap).
 
 ---
@@ -205,7 +206,8 @@ Two services: `app` (the API and web page, built from the Dockerfile) and `ollam
 the app downloads the page classifier, the search embedder and the v4 extractor from the GitHub
 releases into a volume, and the ollama service registers the extractor and pulls `qwen3.5:2b` for
 summaries and chat. With `FINSIGHT_DEMO=1` (set in the compose file) the ten processed reports are
-downloaded too, so the page opens with data in it. The database and uploads are kept in the `data`
+downloaded too, from the [demo dataset](https://huggingface.co/datasets/PrashaGujrati/finsight-demo),
+so the page opens with data in it. The database and uploads are kept in the `data`
 volume. Without a GPU the models run on the CPU, which makes processing a report slow; the compose
 file has a commented block for an NVIDIA GPU. [GUIDE.md](GUIDE.md) has the full setup.
 

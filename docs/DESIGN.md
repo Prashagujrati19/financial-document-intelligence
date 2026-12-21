@@ -239,7 +239,7 @@ measured with inter-annotator agreement.
 | Code | GitHub |
 | Model weights, datasets | Hugging Face Hub |
 | Frontend and pre-built reports | GitHub Pages |
-| API (FastAPI, Ollama, SQLite, Qdrant) | Hugging Face Space (Docker, CPU) or self-hosted behind Cloudflare Tunnel |
+| API (FastAPI, Ollama, SQLite, Qdrant) | Docker (`docker compose up`), self-hosted |
 
 The ten reports are processed offline; the deployed service serves the resulting database, index
 and reports, and handles chat and occasional new uploads. Long-running uploads are processed as

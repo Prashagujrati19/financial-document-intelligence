@@ -1,14 +1,13 @@
-"""Publish the models and the demo Space on Hugging Face.
+"""Publish the models and the demo reports on Hugging Face.
 
-    python scripts/publish_hf.py models              # <user>/finsight-models
-    python scripts/publish_hf.py space               # <user>/finsight, a Docker Space
-    python scripts/publish_hf.py space --stage-only  # build the Space folder without uploading
+    python scripts/publish_hf.py models              # <user>/finsight-models, a model repo
+    python scripts/publish_hf.py demo                # <user>/finsight-demo, a dataset repo
+    python scripts/publish_hf.py demo --stage-only   # build the dataset folder without uploading
 
 Uses the account logged in with `hf auth login`. The model repo holds the three models under
-the folder names scripts/fetch_models.py expects, plus the extractor's LoRA adapter. The Space is
-the code at HEAD, the Dockerfile and start script from deploy/hf_space, and a seed of the reports
-already processed: the database (with page text), their PDFs and their search vectors, so the
-demo opens with data in it.
+the folder names scripts/fetch_models.py expects, plus the extractor's LoRA adapter. The dataset
+repo holds the reports already processed: the database (with page text), their PDFs and their
+search vectors, which `fetch_models.py --demo` puts in place so the app opens with data in it.
 """
 
 from __future__ import annotations
@@ -16,7 +15,6 @@ from __future__ import annotations
 import argparse
 import shutil
 import sqlite3
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -84,10 +82,6 @@ figure that fails is held back; extracted figures are not investment advice.
 """
 
 
-def run(cmd: list[str]) -> str:
-    return subprocess.run(cmd, cwd=ROOT, check=True, capture_output=True, text=True).stdout
-
-
 def api():
     from huggingface_hub import HfApi
 
@@ -120,30 +114,40 @@ def publish_models(repo: str | None) -> None:
     print(f"done: https://huggingface.co/{repo}")
 
 
-# ------------------------------------------------------------------ space
-def stage_space(out: Path, models_repo: str) -> Path:
-    """The Space's files: tracked code, the Space's Dockerfile, start script and card, and the seed."""
+# ------------------------------------------------------------------ demo
+DEMO_CARD = """---
+license: other
+pretty_name: FinSight demo reports
+tags: [finance, annual-reports]
+---
+
+# FinSight demo reports
+
+Ten annual reports already processed by [FinSight]({github}), so the app opens with data in it:
+Mahindra & Mahindra and Maruti Suzuki (FY2024 to FY2026), Tata Motors (FY2024, FY2025) and the
+two companies it split into, Tata Motors Passenger Vehicles and Tata Motors Commercial Vehicles
+(FY2026).
+
+| Path | Contents |
+|---|---|
+| `seed/finsight.db` | SQLite database: documents, pages with their text and labels, extracted statements and figures, validation results |
+| `seed/reports/` | The annual-report PDFs, as published by the companies |
+| `seed/vectors/` | Search vectors of every page from the fine-tuned embedder (bge-small-finsight) |
+
+`python scripts/fetch_models.py --demo` in the code repository downloads this folder and puts the
+database and vectors in place; GUIDE.md there covers setup. The reports are the companies' own
+publications and remain theirs; the extracted figures are not investment advice.
+"""
+
+
+def stage_demo(out: Path) -> Path:
+    """The dataset's files: its card and a seed of the processed reports."""
     if out.exists():
         shutil.rmtree(out)
-    out.mkdir(parents=True)
-    for rel in run(["git", "ls-files"]).splitlines():
-        src = ROOT / rel
-        if src.is_file() and not rel.startswith(("deploy/hf_space/", "tests/")):
-            dest = out / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dest)
-    shutil.copy2(ROOT / "README.md", out / "PROJECT_README.md")
-    # the local Docker build leaves out a downloaded seed folder; the Space's image needs it
-    ignore = (out / ".dockerignore").read_text(encoding="utf-8").splitlines()
-    (out / ".dockerignore").write_text("\n".join(l for l in ignore if l.strip() != "seed") + "\n", encoding="utf-8")
-    for name in ("README.md", "start.sh"):
-        shutil.copy2(ROOT / "deploy" / "hf_space" / name, out / name)
-    dockerfile = (ROOT / "deploy" / "hf_space" / "Dockerfile").read_text(encoding="utf-8")
-    (out / "Dockerfile").write_text(dockerfile.replace("PrashaGujrati/finsight-models", models_repo), encoding="utf-8")
-
     seed = out / "seed"
     (seed / "reports").mkdir(parents=True)
     (seed / "vectors").mkdir()
+    (out / "README.md").write_text(DEMO_CARD.format(github=GITHUB), encoding="utf-8", newline="\n")
     src = sqlite3.connect(ROOT / "data" / "finsight.db")
     db = sqlite3.connect(seed / "finsight.db")
     src.backup(db)
@@ -158,9 +162,9 @@ def stage_space(out: Path, models_repo: str) -> Path:
             db.execute("UPDATE documents SET source_path = ? WHERE doc_id = ?",
                        (f"seed/reports/{doc_id}.pdf", doc_id))
         else:
-            print(f"warning: no PDF for {doc_id}; its pages will not open in the Space")
+            print(f"warning: no PDF for {doc_id}; its pages will not open in the demo")
         # page text for chat (reports processed before pages kept their text read it from
-        # data/processed/pages) and the PDF page of each page, so the Space needs neither
+        # data/processed/pages) and the PDF page of each page, so the demo needs neither
         texts = {p["page_no"]: p["text"] for p in load_pages(PAGES_DIR, [doc_id])}
         db.executemany("UPDATE pages SET text = ? WHERE doc_id = ? AND page_no = ? AND (text IS NULL OR text = '')",
                        [(t, doc_id, n) for n, t in texts.items()])
@@ -179,32 +183,30 @@ def stage_space(out: Path, models_repo: str) -> Path:
     return out
 
 
-def publish_space(repo: str | None, models_repo: str | None, stage_only: bool) -> None:
-    out = ROOT / "build" / "hf_space"
+def publish_demo(repo: str | None, stage_only: bool) -> None:
+    out = ROOT / "build" / "hf_demo"
+    stage_demo(out)
     if stage_only:
-        stage_space(out, models_repo or "PrashaGujrati/finsight-models")
         return
     hf, who = api()
-    repo = repo or f"{who}/finsight"
-    stage_space(out, models_repo or f"{who}/finsight-models")
-    print(f"space: {repo}")
-    hf.create_repo(repo, repo_type="space", space_sdk="docker", exist_ok=True)
-    hf.upload_folder(repo_id=repo, repo_type="space", folder_path=str(out),
-                     commit_message="Deploy FinSight", delete_patterns=["*"])
-    print(f"done: https://huggingface.co/spaces/{repo} (the image builds on Hugging Face next)")
+    repo = repo or f"{who}/finsight-demo"
+    print(f"dataset repo: {repo}")
+    hf.create_repo(repo, repo_type="dataset", exist_ok=True)
+    hf.upload_folder(repo_id=repo, repo_type="dataset", folder_path=str(out),
+                     commit_message="Add the processed demo reports", delete_patterns=["*"])
+    print(f"done: https://huggingface.co/datasets/{repo}")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", choices=["models", "space"])
-    ap.add_argument("--repo", help="repo id; defaults to <user>/finsight-models or <user>/finsight")
-    ap.add_argument("--models-repo", help="model repo the Space downloads from")
-    ap.add_argument("--stage-only", action="store_true", help="space: build the folder, do not upload")
+    ap.add_argument("what", choices=["models", "demo"])
+    ap.add_argument("--repo", help="repo id; defaults to <user>/finsight-models or <user>/finsight-demo")
+    ap.add_argument("--stage-only", action="store_true", help="demo: build the folder, do not upload")
     args = ap.parse_args()
     if args.what == "models":
         publish_models(args.repo)
     else:
-        publish_space(args.repo, args.models_repo, args.stage_only)
+        publish_demo(args.repo, args.stage_only)
     return 0
 
 

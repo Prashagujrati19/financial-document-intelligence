@@ -5,32 +5,25 @@ fine-tuned Qwen3.5-2B, checks them against accounting identities, and serves a w
 analysis, peer valuation, a PDF report and questions answered with page citations. Everything runs
 on one machine; no paid API is used.
 
-There are three ways to run it, from least to most setup:
+There are two ways to run it:
 
 | | What is needed | Starts with data | Speed |
 |---|---|---|---|
-| [1. Hosted demo](#1-hosted-demo) | A browser | Yes, ten reports | Slow (free CPU) |
-| [2. Docker](#2-docker) | Docker Desktop, 15 GB of disk | Yes, ten reports | Fast with an NVIDIA GPU, usable on CPU |
-| [3. Python](#3-python-install) | Python 3.12, Ollama, 10 GB of disk | Optional | Fast with an NVIDIA GPU |
+| [1. Docker](#1-docker) | Docker Desktop, 15 GB of disk | Yes, ten reports | Fast with an NVIDIA GPU, usable on CPU |
+| [2. Python](#2-python-install) | Python 3.12, Ollama, 10 GB of disk | Optional, ten reports | Fast with an NVIDIA GPU |
 
-## 1. Hosted demo
+Both download the same published files, so nothing has to be trained:
 
-https://huggingface.co/spaces/PrashaGujrati/finsight
+| What | Where |
+|---|---|
+| Code | https://github.com/Prashagujrati19/financial-document-intelligence |
+| Models: extractor (GGUF and LoRA adapter), page classifier, search embedder | https://huggingface.co/PrashaGujrati/finsight-models, and the GitHub releases |
+| Ten processed annual reports: database, PDFs, search vectors | https://huggingface.co/datasets/PrashaGujrati/finsight-demo |
 
-The demo opens with ten processed reports: Mahindra & Mahindra, Maruti Suzuki and Tata Motors,
-FY2024 to FY2026. It runs on Hugging Face's free CPU hardware, so:
+The ten reports are Mahindra & Mahindra, Maruti Suzuki and Tata Motors, FY2024 to FY2026, so the
+figures, charts, comparisons, questions and PDF reports can be tried without processing anything.
 
-- browsing figures, charts, comparisons and the documents is immediate;
-- the first question takes one to two minutes while the search index and the model load, later
-  ones about a minute;
-- a PDF report with the template summary takes a few seconds; with the model-written summary,
-  a couple of minutes;
-- a newly uploaded report is processed, but a full annual report takes a long time without a GPU,
-  and uploads are lost when the Space restarts.
-
-For uploads, use Docker or the Python install on a machine with an NVIDIA GPU.
-
-## 2. Docker
+## 1. Docker
 
 Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS
 or Linux) and about 15 GB of free disk. An NVIDIA GPU is optional.
@@ -49,7 +42,7 @@ The first start downloads about 5.5 GB and takes 10 to 20 minutes, depending on 
 |---|---|---|
 | Page classifier, search embedder, extractor GGUF | 2.4 GB | GitHub releases |
 | `qwen3.5:2b` (summaries and chat) | 2.7 GB | Ollama library |
-| The ten processed reports (database, PDFs, search vectors) | 0.3 GB | The demo Space |
+| The ten processed reports (database, PDFs, search vectors) | 0.3 GB | Hugging Face dataset `PrashaGujrati/finsight-demo` |
 
 Later starts reuse the Docker volumes and take seconds. To start with an empty database instead
 of the ten reports, delete the `FINSIGHT_DEMO` line in `docker-compose.yml`.
@@ -65,7 +58,7 @@ docker compose down          # stop; the volumes and their data are kept
 docker compose down -v       # stop and delete the volumes (models and data download again)
 ```
 
-## 3. Python install
+## 2. Python install
 
 Requirements: Python 3.12, [Ollama](https://ollama.com/download), git, and about 10 GB of disk.
 An NVIDIA GPU with 4 GB or more is recommended; everything also runs on the CPU, more slowly.
@@ -106,7 +99,7 @@ search. A red mark means that piece is missing; see [Troubleshooting](#troublesh
 | **Overview** | Drop PDFs anywhere on the page or use **Process a report**. Check the company, fiscal year and document ID guessed from the file name, then **Process**. The card shows each stage, the statement being read and a map of the report's pages. When it is done, links lead to the figures, questions and the PDF report. |
 | **Companies** | Headline figures, charts, every figure by year, ratios, valuation against peers and red flags. Click any figure to open the page it was read from. |
 | **Compare** | All companies at their latest year, side by side. |
-| **Ask the reports** | Choose all reports, one company or one report, then ask. The answer appears as it is written, each claim followed by a numbered citation; hover a number to see the source, click it to open the page. A red number appears in no source and should be checked. |
+| **Ask the reports** | Choose all reports, one company or one report, then ask. The answer appears as it is written, each claim followed by a numbered citation; hover a number to see the source, click it to open the page. A number marked red appears in no source, or is stated in a different unit from its source, and should be checked. |
 | **PDF reports** | Choose a company and the statements (consolidated or standalone), then **Build the report**. It opens in the page, with a download button. |
 | **Documents** | Every processed report: where its statements are, the extracted statements and the validation checks that failed. |
 
@@ -150,7 +143,7 @@ Environment variables, all optional:
 | `FINSIGHT_CHAT_MODEL` | `qwen3.5:2b` | Ollama model for chat |
 | `FINSIGHT_CHECKPOINTS` | `checkpoints/` | Where `fetch_models.py` puts the models |
 | `FINSIGHT_HF_REPO` | `PrashaGujrati/finsight-models` | Model repo for `--source hf` |
-| `FINSIGHT_HF_SPACE` | `PrashaGujrati/finsight` | Space the demo reports come from |
+| `FINSIGHT_HF_DEMO` | `PrashaGujrati/finsight-demo` | Dataset repo the demo reports come from |
 | `FINSIGHT_DEMO` | unset | Docker only: `1` loads the ten processed reports on start |
 
 ## Troubleshooting
