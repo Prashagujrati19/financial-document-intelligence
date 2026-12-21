@@ -202,14 +202,12 @@ docker compose up --build        # then open http://localhost:8000
 ```
 
 Two services: `app` (the API and web page, built from the Dockerfile) and `ollama`. On first start
-the app downloads the page classifier and the v4 extractor from the GitHub releases
-([page-classifier-v1](https://github.com/Prashagujrati19/financial-document-intelligence/releases/tag/page-classifier-v1),
-[extractor-v4](https://github.com/Prashagujrati19/financial-document-intelligence/releases/tag/extractor-v4))
-into a volume, and the ollama service registers the extractor and pulls `qwen3.5:2b` for summaries
-and chat. The database and uploads are kept in the `data` volume. Upload a report under Reports;
-the companies, comparison, valuation and Ask views fill in as reports are processed. Without a GPU
-the models run on the CPU, which makes processing a report slow; the compose file has a commented
-block for an NVIDIA GPU.
+the app downloads the page classifier, the search embedder and the v4 extractor from the GitHub
+releases into a volume, and the ollama service registers the extractor and pulls `qwen3.5:2b` for
+summaries and chat. With `FINSIGHT_DEMO=1` (set in the compose file) the ten processed reports are
+downloaded too, so the page opens with data in it. The database and uploads are kept in the `data`
+volume. Without a GPU the models run on the CPU, which makes processing a report slow; the compose
+file has a commented block for an NVIDIA GPU. [GUIDE.md](GUIDE.md) has the full setup.
 
 ### On Modal (GPU only while a report is processed)
 

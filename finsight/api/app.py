@@ -208,12 +208,20 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
         _document(doc_id)
         return store.issues(doc_id)
 
+    def _source(doc_id: str) -> Path:
+        """The document's PDF; a relative path is read from the project folder, so a database
+        can be moved with its reports (the demo data, scripts/fetch_models.py --demo)."""
+        path = _document(doc_id).get("source_path")
+        pdf = Path(path) if path else None
+        if pdf is not None and not pdf.is_absolute():
+            pdf = ROOT / pdf
+        if pdf is None or not pdf.is_file():
+            raise HTTPException(404, "source PDF not available")
+        return pdf
+
     @app.get("/api/documents/{doc_id}/pdf")
     async def source_pdf(doc_id: str) -> FileResponse:
-        path = _document(doc_id).get("source_path")
-        if not path or not Path(path).is_file():
-            raise HTTPException(404, "source PDF not available")
-        return FileResponse(path, media_type="application/pdf")
+        return FileResponse(_source(doc_id), media_type="application/pdf")
 
     @app.get("/api/documents/{doc_id}/page/{page_no}")
     async def source_page(doc_id: str, page_no: int) -> RedirectResponse:
@@ -221,9 +229,7 @@ def create_app(db_path: Path | str = DATA / "finsight.db", upload_dir: Path | st
         pages, and a two-page spread is one PDF page, so the PDF page is looked up."""
         from finsight.parsing.pages import pdf_page_map
 
-        path = _document(doc_id).get("source_path")
-        if not path or not Path(path).is_file():
-            raise HTTPException(404, "source PDF not available")
+        path = _source(doc_id)
         rows = store.pages(doc_id)
         if any(r["pdf_page"] is None for r in rows):   # stored before pages kept their PDF page
             store.set_pdf_pages(doc_id, await asyncio.to_thread(pdf_page_map, path))

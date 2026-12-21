@@ -16,3 +16,4 @@ models/*/adapter_model.safetensors
 *.log
 *.gguf
 PROJECT.md
+seed

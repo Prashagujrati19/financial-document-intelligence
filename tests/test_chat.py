@@ -58,3 +58,25 @@ def test_streamed_answer_ends_with_the_checked_answer(monkeypatch):
     assert [s["doc_id"] for s in events[0]["sources"]] == ["ACME_FY2026"]
     assert events[-1]["text"] == "Acme sold 4,24,641 tractors [1]."
     assert events[-1]["citations"][0]["printed_page"] == 5
+
+
+def test_fiscal_years_named_in_a_question():
+    from finsight.chat import fiscal_years
+
+    assert fiscal_years("Revenue in FY2024 and FY25?") == {2024, 2025}
+    assert fiscal_years("Profit for 2023-24") == {2024}
+    assert fiscal_years("What was revenue in 2025?") == {2025}
+    assert fiscal_years("How much does it borrow?") == set()
+
+
+def test_an_amount_in_another_unit_than_its_source_is_reported():
+    from finsight.chat import source_unit, unit_mismatches
+
+    page = "Notes (All amounts in INR million) Revenue from operations 1,418,582 1,175,229"
+    assert source_unit(page) == "million"
+    assert unit_mismatches("Revenue was INR 1,418,582 crore [1].", [page]) == [
+        "1,418,582 crore (the source gives it in million)"]
+    assert unit_mismatches("Revenue was INR 1,418,582 million [1].", [page]) == []
+    # a passage cut below the unit line has no unit of its own; the page's unit is passed in
+    assert unit_mismatches("Cash was 190,999 crore.", ["Net cash 190,999 161,800"], ["million"]) != []
+    assert unit_mismatches("Cash was 190,999 crore.", ["Net cash 190,999 161,800"], [None]) == []

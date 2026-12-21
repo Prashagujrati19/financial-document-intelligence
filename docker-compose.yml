@@ -27,6 +27,8 @@ services:
     environment:
       OLLAMA_HOST: http://ollama:11434
       FINSIGHT_EXTRACTOR: finsight-extractor-v4
+      # the ten processed reports (about 270 MB) from the demo Space; remove to start empty
+      FINSIGHT_DEMO: "1"
     volumes:
       - checkpoints:/app/checkpoints
       - data:/app/data

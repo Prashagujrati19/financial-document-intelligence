@@ -11,7 +11,9 @@ validated figures are added as sources too, each with the page it was read from,
 so a question about a number is answered from a checked figure rather than from
 a passage. A local model (Ollama) writes the answer and cites the numbered
 sources; citations to sources that were not given are removed, and any number in
-the answer that appears in none of the sources is reported as unsupported.
+the answer that appears in none of the sources is reported as unsupported, and an amount stated
+in a different unit from the sources that hold it (crore for a figure printed in millions) is
+reported as a unit mismatch.
 
 Embeddings are cached per report in data/processed/vectors, so the index is built
 once and a new report only adds its own pages.
@@ -38,7 +40,7 @@ EMBEDDER = str(TUNED_EMBEDDER) if TUNED_EMBEDDER.exists() else DEFAULT_EMBEDDER
 VECTORS = PROCESSED / "vectors"
 TOP_K = 6
 OPTIONS = {"temperature": 0, "num_predict": 400, "num_ctx": 8192}
-FIGURE_YEARS = 2       # latest years of figures given for a numeric question
+FIGURE_YEARS = 2       # latest years of figures given for a numeric question that names no year
 FIGURE_METRICS = ["revenue", "net_profit", "profit_before_tax", "total_assets", "total_equity",
                   "operating_cash_flow", "capex", "cash", "borrowings_non_current", "borrowings_current"]
 RATIO_METRICS = ["revenue_growth", "net_margin", "ebitda_margin", "roe", "roce", "debt_to_equity", "current_ratio"]
@@ -74,6 +76,7 @@ class Answer:
     sources: list[Citation] = field(default_factory=list)     # every source the model was given
     unsupported: list[str] = field(default_factory=list)      # numbers found in no source
     model: str = ""
+    unit_mismatch: list[str] = field(default_factory=list)   # amounts given in another unit than the source's
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -83,6 +86,16 @@ def _digits(s: str) -> str:
     """A number reduced to its digits and decimal part: 1,83,266 and 183,266 compare equal."""
     s = s.replace(",", "")
     return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def fiscal_years(question: str) -> set[int]:
+    """Fiscal years a question names: FY2025, FY25, 2024-25 (FY2025) or a bare 2025."""
+    span = re.compile(r"\b(20\d\d)\s*[-/–]\s*(\d\d)\b")
+    out = {int(a[:2] + b) for a, b in span.findall(question)}
+    question = span.sub(" ", question)
+    out |= {int(y) for y in re.findall(r"\b(?:FY\s*)?(20\d\d)\b", question, re.I)}
+    out |= {2000 + int(y) for y in re.findall(r"\bFY\s*(\d\d)\b", question, re.I)}
+    return out
 
 
 def unsupported_numbers(answer: str, sources: list[str], years: set[int] = frozenset()) -> list[str]:
@@ -97,6 +110,37 @@ def unsupported_numbers(answer: str, sources: list[str], years: set[int] = froze
             continue
         if _digits(n) not in given and n not in out:
             out.append(n)
+    return out
+
+
+UNITS = {"crore": "crore", "crores": "crore", "cr": "crore", "million": "million", "millions": "million",
+         "mn": "million", "lakh": "lakh", "lakhs": "lakh", "billion": "billion", "bn": "billion"}
+STATED = re.compile(r"(?<![A-Za-z\d])(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|millions?|mn|lakhs?|billion|bn)\b", re.I)
+UNIT_WORD = re.compile(r"\b(crores?|millions?|lakhs?|billion)\b", re.I)
+
+
+def source_unit(text: str) -> str | None:
+    """The one unit of amounts a source uses, or None when it names none or several."""
+    found = {UNITS[w.lower()] for w in UNIT_WORD.findall(text)}
+    return found.pop() if len(found) == 1 else None
+
+
+def unit_mismatches(answer: str, sources: list[str], units: list[str | None] | None = None) -> list[str]:
+    """Amounts the answer states in one unit that every source holding the number gives in
+    another: "1,418,582 crore" read from a page whose amounts are in INR million is ten times
+    too large. `units` gives each source's unit when its text alone does not (a passage cut from
+    below the page's "amounts in INR million" line); a source of unknown unit is given the
+    benefit of the doubt."""
+    units_of = units if units is not None else [source_unit(s) for s in sources]
+    out = []
+    for number, word in STATED.findall(CITE.sub("", answer)):
+        said = UNITS[word.lower()]
+        held = {u for s, u in zip(sources, units_of) if _digits(number) in {_digits(n) for n in NUMBER.findall(s)}}
+        units = held
+        if held and None not in units and said not in units:
+            note = f"{number} {word} (the source gives it in {' or '.join(sorted(units))})"
+            if note not in out:
+                out.append(note)
     return out
 
 
@@ -154,7 +198,7 @@ class Chat:
 
     # ------------------------------------------------------------------ sources
     def _figures(self, company: str, doc_pages: dict, years: int = FIGURE_YEARS,
-                 only: set[str] | None = None) -> list[Citation]:
+                 only: set[str] | None = None, asked: set[int] = frozenset()) -> list[Citation]:
         """The company's validated figures for its latest years, one source per statement page
         (consolidated first), then the ratios computed from them. With `only`, just the figures
         read from those documents."""
@@ -166,7 +210,9 @@ class Chat:
         for scope in ("consolidated", "standalone"):
             rows = sorted((y for y in analyse(self.store, scope=scope) if y.company == company and y.figures
                            and (only is None or any(s.doc_id in only for s in y.sources.values()))),
-                          key=lambda y: y.fiscal_year)[-years:]
+                          key=lambda y: y.fiscal_year)
+            named = [y for y in rows if y.fiscal_year in asked]
+            rows = named or rows[-years:]       # the years the question names, else the latest
             for y in reversed(rows):
                 money = for_currency(y.currency)
                 with using(money):
@@ -207,10 +253,25 @@ class Chat:
                                              r"return|ratio|borrow|income|earn", question, re.I):
             doc_pages = {d["doc_id"]: {p["page_no"]: p["printed_page"] for p in self.store.pages(d["doc_id"])}
                          for d in docs}
-            out = self._figures(company, doc_pages, only={doc_id} if doc_id else None) + out
+            out = self._figures(company, doc_pages, only={doc_id} if doc_id else None,
+                                asked=fiscal_years(question)) + out
         for i, c in enumerate(out, 1):
             c.n = i
         return out
+
+    # ------------------------------------------------------------------ units
+    def _unit(self, c: Citation) -> str | None:
+        """The unit of a source's amounts: from its own text, else its whole page, else the
+        unit the extractor read for the report's statements."""
+        unit = source_unit(c.text)
+        if unit or c.kind == "figure":
+            return unit
+        page = next((p["text"] for p in self._pages(c.doc_id) if p["page_no"] == c.page_no), "")
+        unit = source_unit(page)
+        if unit:
+            return unit
+        found = {source_unit(s["unit"] or "") for s in self.store.statements(c.doc_id)} - {None}
+        return found.pop() if len(found) == 1 else None
 
     # ------------------------------------------------------------------ answer
     def _messages(self, question: str, given: list[Citation]) -> list[dict]:
@@ -232,7 +293,8 @@ class Chat:
         docs = self.store.documents()
         years = {d["fiscal_year"] for d in docs} | {d["fiscal_year"] - 1 for d in docs}
         return Answer(text, [by_n[n] for n in cited], given,
-                      unsupported_numbers(text, [c.text for c in given], years), self.model)
+                      unsupported_numbers(text, [c.text for c in given], years), self.model,
+                      unit_mismatches(text, [c.text for c in given], [self._unit(c) for c in given]))
 
     def ask(self, question: str, company: str | None = None, k: int = TOP_K,
             doc_id: str | None = None) -> Answer:

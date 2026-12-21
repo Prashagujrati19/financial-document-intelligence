@@ -45,3 +45,5 @@ Thumbs.db
 
 # Modal login for deployment (token)
 .modal/
+build/
+seed/

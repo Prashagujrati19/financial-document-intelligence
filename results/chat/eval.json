@@ -1,0 +1,27 @@
+{
+  "figure_questions": 39,
+  "answer_correct": 0.7948717948717948,
+  "correct_and_cited": 0.7948717948717948,
+  "citation_holds_the_value": 0.7692307692307693,
+  "cites_the_statement_page": 0.7435897435897436,
+  "wrong_answers": 8,
+  "wrong_answers_flagged": 4,
+  "wrong_answers_flagged_as_unit_mismatch": 4,
+  "correct_answers_flagged": 0,
+  "text_questions": 10,
+  "text_answers_with_citations": 10,
+  "text_numeric_sentences": 22,
+  "text_numeric_sentences_supported": 17,
+  "check_changed_numbers_caught": 31,
+  "check_changed_numbers_tested": 31,
+  "check_false_alarms_on_correct_answers": 0,
+  "seconds_per_answer": 2.8,
+  "by_metric": {
+    "net_profit": "10/10",
+    "operating_cash_flow": "6/10",
+    "revenue": "5/9",
+    "total_assets": "10/10"
+  },
+  "model": "qwen3.5:2b",
+  "embedder": "bge-small-finsight"
+}

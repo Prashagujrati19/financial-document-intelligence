@@ -1,14 +1,17 @@
-"""Download the trained models from the GitHub releases.
+"""Download the trained models from the GitHub releases or the Hugging Face model repo.
 
     python scripts/fetch_models.py               # all three models, then `ollama create`
     python scripts/fetch_models.py --no-create   # download only (the Docker setup creates the model)
+    python scripts/fetch_models.py --source hf   # from Hugging Face instead of GitHub
+    python scripts/fetch_models.py --demo        # also the ten processed reports, ready to browse
 
 checkpoints/page_classifier_distilbert       page classifier (release page-classifier-v1)
 checkpoints/extractor_gguf_v4/               extractor GGUF and its Modelfile (release extractor-v4)
 checkpoints/bge-small-finsight               search embedder used by chat (release embedder-v1)
 
 Files already present are kept. The extractor is registered in Ollama as
-finsight-extractor-v4 when the ollama command is available.
+finsight-extractor-v4 when the ollama command is available. The Hugging Face repo holds the same
+three folders under the same names (FINSIGHT_HF_REPO overrides its name).
 """
 
 from __future__ import annotations
@@ -31,6 +34,9 @@ CLASSIFIER = CHECKPOINTS / "page_classifier_distilbert"
 EMBEDDER = CHECKPOINTS / "bge-small-finsight"
 EXTRACTOR_DIR = CHECKPOINTS / "extractor_gguf_v4"
 GGUF = "finsight-extractor-q8_0.gguf"
+HF_REPO = os.environ.get("FINSIGHT_HF_REPO", "PrashaGujrati/finsight-models")
+HF_SPACE = os.environ.get("FINSIGHT_HF_SPACE", "PrashaGujrati/finsight")
+DATA = ROOT / "data"
 
 
 def download(url: str, dest: Path) -> None:
@@ -82,13 +88,67 @@ def fetch_extractor() -> Path:
     return EXTRACTOR_DIR / "Modelfile"
 
 
+def fetch_from_hf(repo: str) -> Path:
+    from huggingface_hub import snapshot_download
+
+    wanted = [d.name for d, f in ((CLASSIFIER, "model.safetensors"), (EMBEDDER, "model.safetensors"),
+                                   (EXTRACTOR_DIR, GGUF)) if not (d / f).exists()]
+    if wanted:
+        print(f"downloading {', '.join(wanted)} from huggingface.co/{repo}")
+        snapshot_download(repo, local_dir=CHECKPOINTS, allow_patterns=[f"{w}/*" for w in wanted])
+    else:
+        print("all models present")
+    shutil.copy(ROOT / "models" / "finsight-extractor-v4" / "Modelfile", EXTRACTOR_DIR / "Modelfile")
+    return EXTRACTOR_DIR / "Modelfile"
+
+
+def fetch_demo(space: str) -> None:
+    """The processed reports of the demo Space: their database (figures, checks, page text),
+    PDFs (to seed/reports) and search vectors. An existing database with reports is kept."""
+    import sqlite3
+
+    from huggingface_hub import snapshot_download
+
+    print(f"downloading the demo reports from huggingface.co/spaces/{space}")
+    snapshot_download(space, repo_type="space", local_dir=ROOT, allow_patterns=["seed/*"])
+    seed, db = ROOT / "seed", DATA / "finsight.db"
+    have = 0
+    if db.exists():
+        con = sqlite3.connect(db)
+        if con.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'documents'").fetchone()[0]:
+            have = con.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        con.close()
+    if have:
+        print(f"{db} already holds {have} reports; the demo database was not copied")
+    else:
+        DATA.mkdir(parents=True, exist_ok=True)
+        for suffix in ("-wal", "-shm"):
+            Path(f"{db}{suffix}").unlink(missing_ok=True)
+        shutil.copy(seed / "finsight.db", db)
+        print(f"demo database copied to {db}")
+    vectors = DATA / "processed" / "vectors"
+    vectors.mkdir(parents=True, exist_ok=True)
+    for f in (seed / "vectors").glob("*.npy"):
+        if not (vectors / f.name).exists():
+            shutil.copy(f, vectors / f.name)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-create", action="store_true", help="do not register the extractor in Ollama")
+    ap.add_argument("--source", choices=["github", "hf"], default="github", help="where to download from")
+    ap.add_argument("--hf-repo", default=HF_REPO, help="Hugging Face model repo for --source hf")
+    ap.add_argument("--demo", action="store_true", help="also download the processed demo reports")
+    ap.add_argument("--hf-space", default=HF_SPACE, help="Space that holds the demo reports")
     args = ap.parse_args()
-    fetch_classifier()
-    fetch_embedder()
-    modelfile = fetch_extractor()
+    if args.demo:
+        fetch_demo(args.hf_space)
+    if args.source == "hf":
+        modelfile = fetch_from_hf(args.hf_repo)
+    else:
+        fetch_classifier()
+        fetch_embedder()
+        modelfile = fetch_extractor()
     if args.no_create:
         return 0
     if shutil.which("ollama") is None:

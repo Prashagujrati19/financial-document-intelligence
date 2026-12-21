@@ -67,7 +67,7 @@ function markNumbers(text, unsupported) {
   const out = [];
   let last = 0;
   for (const m of text.matchAll(re)) {
-    out.push(text.slice(last, m.index), el("mark", { class: "unsupported", title: "This number appears in no source" }, m[0]));
+    out.push(text.slice(last, m.index), el("mark", { class: "unsupported", title: "Not found in the sources, or in a different unit" }, m[0]));
     last = m.index + m[0].length;
   }
   out.push(text.slice(last));
@@ -121,13 +121,19 @@ function finish(card, ans, started) {
   const cited = new Set(ans.citations.map((c) => c.n));
   const body = card.querySelector(".answer-body");
   body.classList.remove("streaming");
-  body.replaceChildren(...answerBody(ans.text || "The model gave no answer.", ans.sources, ans.unsupported));
+  const units = ans.unit_mismatch || [];
+  const marked = [...ans.unsupported, ...units.map((u) => u.split(" ")[0])];
+  body.replaceChildren(...answerBody(ans.text || "The model gave no answer.", ans.sources, marked));
   const extra = ans.sources.filter((c) => !cited.has(c.n));
+  const problems = [
+    ans.unsupported.length ? `Not found in any source: ${ans.unsupported.join(", ")}.` : null,
+    units.length ? `Unit differs from the source: ${units.join("; ")}.` : null,
+  ].filter(Boolean);
   card.querySelector(".answer-foot").replaceChildren(
-    ans.unsupported.length ? el("div", { class: "check bad" }, el("span", { class: "flag-tag" }, "Check"),
-      `Not found in any source: ${ans.unsupported.join(", ")}. Verify before use.`)
+    problems.length ? el("div", { class: "check bad" }, el("span", { class: "flag-tag" }, "Check"),
+      `${problems.join(" ")} Verify before use.`)
       : ans.text && cited.size ? el("div", { class: "check good" }, el("span", { class: "flag-tag" }, "Checked"),
-        "Every number in the answer appears in a source.") : null,
+        "Every number appears in a source, in the source's unit.") : null,
     ans.citations.length ? el("div", { class: "sources" }, ...ans.citations.map((c) => sourceCard(c, true)))
       : el("p", { class: "muted small" }, "The answer cites no source."),
     extra.length ? el("details", { class: "more-sources" }, el("summary", {}, `${extra.length} more sources given to the model`),
